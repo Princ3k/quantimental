@@ -1,8 +1,8 @@
 {
   "available": true,
-  "generated_at": "2026-12-01T04:42:24.499950+00:00",
+  "generated_at": "2026-12-01T10:13:59.576684+00:00",
   "as_of": "2026-11-30",
-  "scanned": 519,
+  "scanned": 518,
   "universe": 522,
   "unusual_count": 1,
   "rising": 0,
@@ -20,7 +20,7 @@
       "company": "Las Vegas Sands",
       "sector": "Consumer Discretionary",
       "headline": "Las Vegas Sands is down 5.8% today, 2.3x its typical 2.5% daily move.",
-      "context": "The market fell 0.6% today and Consumer Discretionary fell 1.0%, so most of this was specific to Las Vegas Sands."
+      "context": "The market fell 0.5% today and Consumer Discretionary fell 1.0%, so most of this was specific to Las Vegas Sands."
     }
   ],
   "biggest": [
@@ -35,7 +35,7 @@
       "volume": 6570200,
       "company": "Cloudflare",
       "sector": "Information Technology",
-      "context": "The market fell 0.6% today and Information Technology rose 1.1%, so most of this was specific to Cloudflare."
+      "context": "The market fell 0.5% today and Information Technology rose 1.2%, so most of this was specific to Cloudflare."
     },
     {
       "ticker": "STX",
@@ -48,7 +48,7 @@
       "volume": 6205300,
       "company": "Seagate Technology",
       "sector": "Information Technology",
-      "context": "The market fell 0.6% today and Information Technology rose 1.1%, so most of this was specific to Seagate Technology."
+      "context": "The market fell 0.5% today and Information Technology rose 1.2%, so most of this was specific to Seagate Technology."
     },
     {
       "ticker": "PANW",
@@ -61,7 +61,7 @@
       "volume": 12223200,
       "company": "Palo Alto Networks",
       "sector": "Information Technology",
-      "context": "The market fell 0.6% today and Information Technology rose 1.1%, so most of this was specific to Palo Alto Networks."
+      "context": "The market fell 0.5% today and Information Technology rose 1.2%, so most of this was specific to Palo Alto Networks."
     },
     {
       "ticker": "WDC",
@@ -74,7 +74,7 @@
       "volume": 15605700,
       "company": "Western Digital",
       "sector": "Information Technology",
-      "context": "The market fell 0.6% today and Information Technology rose 1.1%, so most of this was specific to Western Digital."
+      "context": "The market fell 0.5% today and Information Technology rose 1.2%, so most of this was specific to Western Digital."
     },
     {
       "ticker": "COHR",
@@ -87,7 +87,7 @@
       "volume": 12910900,
       "company": "Coherent Corp.",
       "sector": "Information Technology",
-      "context": "The market fell 0.6% today and Information Technology rose 1.1%, so most of this was specific to Coherent Corp."
+      "context": "The market fell 0.5% today and Information Technology rose 1.2%, so most of this was specific to Coherent Corp."
     },
     {
       "ticker": "CRWD",
@@ -100,7 +100,7 @@
       "volume": 17474900,
       "company": "CrowdStrike",
       "sector": "Information Technology",
-      "context": "The market fell 0.6% today and Information Technology rose 1.1%, so most of this was specific to CrowdStrike."
+      "context": "The market fell 0.5% today and Information Technology rose 1.2%, so most of this was specific to CrowdStrike."
     },
     {
       "ticker": "FLEX",
@@ -113,7 +113,7 @@
       "volume": 5363000,
       "company": "Flex Ltd.",
       "sector": "Information Technology",
-      "context": "The market fell 0.6% today and Information Technology rose 1.1%, so most of this was specific to Flex Ltd."
+      "context": "The market fell 0.5% today and Information Technology rose 1.2%, so most of this was specific to Flex Ltd."
     },
     {
       "ticker": "CIEN",
@@ -126,7 +126,7 @@
       "volume": 2931900,
       "company": "Ciena",
       "sector": "Information Technology",
-      "context": "The market fell 0.6% today and Information Technology rose 1.1%, so most of this was specific to Ciena."
+      "context": "The market fell 0.5% today and Information Technology rose 1.2%, so most of this was specific to Ciena."
     }
   ],
   "threshold": {
