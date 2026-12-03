@@ -1,7 +1,7 @@
 {
   "available": true,
   "context": "Roughly more cautious with the last two weeks.",
-  "as_of": "2026-12-02T11:43:43.325820+00:00",
+  "as_of": "2026-12-03T15:48:07.395797+00:00",
   "lookback_days": 5,
   "signals": [
     {
@@ -9,9 +9,9 @@
       "name": "Volatility index",
       "text": "Volatility easing \u2014 a calmer tape",
       "direction": "down",
-      "delta": "-2.1\u03c3",
-      "change_percent": -30.51,
-      "z_score": -2.13,
+      "delta": "-2.0\u03c3",
+      "change_percent": -28.47,
+      "z_score": -1.96,
       "risk_tone": "risk_on",
       "notable": true
     },
@@ -21,7 +21,18 @@
       "text": "Long-term rates climbing",
       "direction": "up",
       "delta": "+1.9\u03c3",
-      "change_percent": 4.25,
+      "change_percent": 4.46,
+      "z_score": 1.93,
+      "risk_tone": "risk_off",
+      "notable": true
+    },
+    {
+      "category": "COMMODITIES",
+      "name": "Gold",
+      "text": "Gold bid \u2014 a defensive tilt",
+      "direction": "up",
+      "delta": "+1.9\u03c3",
+      "change_percent": 7.08,
       "z_score": 1.85,
       "risk_tone": "risk_off",
       "notable": true
@@ -31,9 +42,9 @@
       "name": "Investment-grade credit",
       "text": "Investment-grade credit softening",
       "direction": "down",
-      "delta": "-1.8\u03c3",
-      "change_percent": -1.38,
-      "z_score": -1.78,
+      "delta": "-1.6\u03c3",
+      "change_percent": -1.25,
+      "z_score": -1.59,
       "risk_tone": "risk_off",
       "notable": true
     },
@@ -42,20 +53,9 @@
       "name": "US dollar index",
       "text": "Dollar strengthening",
       "direction": "up",
-      "delta": "+1.0%",
-      "change_percent": 0.98,
-      "z_score": 1.12,
-      "risk_tone": "risk_off",
-      "notable": true
-    },
-    {
-      "category": "COMMODITIES",
-      "name": "Gold",
-      "text": "Gold bid \u2014 a defensive tilt",
-      "direction": "up",
-      "delta": "+3.5%",
-      "change_percent": 3.52,
-      "z_score": 0.96,
+      "delta": "+1.3%",
+      "change_percent": 1.28,
+      "z_score": 1.49,
       "risk_tone": "risk_off",
       "notable": true
     },
@@ -64,20 +64,20 @@
       "name": "High-yield credit",
       "text": "High-yield credit under pressure",
       "direction": "down",
-      "delta": "-0.4%",
-      "change_percent": -0.37,
-      "z_score": -0.76,
+      "delta": "-0.3%",
+      "change_percent": -0.29,
+      "z_score": -0.61,
       "risk_tone": "risk_off",
-      "notable": true
+      "notable": false
     },
     {
       "category": "COMMODITIES",
       "name": "Crude oil",
       "text": "Crude pushing higher",
       "direction": "up",
-      "delta": "+4.5%",
-      "change_percent": 4.49,
-      "z_score": 0.43,
+      "delta": "+1.4%",
+      "change_percent": 1.35,
+      "z_score": 0.04,
       "risk_tone": "neutral",
       "notable": false
     }
@@ -88,115 +88,115 @@
       {
         "symbol": "XLK",
         "name": "Technology",
-        "change_percent": 6.26,
-        "z_score": 1.45
+        "change_percent": 6.42,
+        "z_score": 1.48
       },
       {
         "symbol": "XLI",
         "name": "Industrials",
-        "change_percent": 4.34,
-        "z_score": 1.85
+        "change_percent": 5.56,
+        "z_score": 2.35
       },
       {
         "symbol": "XLE",
         "name": "Energy",
-        "change_percent": 3.6,
-        "z_score": 0.82
+        "change_percent": 3.46,
+        "z_score": 0.78
       }
     ],
     "laggards": [
       {
-        "symbol": "XLP",
-        "name": "Consumer Staples",
-        "change_percent": -1.93,
-        "z_score": -1.11
-      },
-      {
         "symbol": "XLV",
         "name": "Health Care",
-        "change_percent": -1.57,
-        "z_score": -0.89
+        "change_percent": -1.03,
+        "z_score": -0.65
+      },
+      {
+        "symbol": "XLP",
+        "name": "Consumer Staples",
+        "change_percent": -1.02,
+        "z_score": -0.68
       },
       {
         "symbol": "XLF",
         "name": "Financials",
-        "change_percent": 0.58,
-        "z_score": 0.21
+        "change_percent": -0.39,
+        "z_score": -0.29
       }
     ],
-    "breadth": 78,
+    "breadth": 70,
     "advancing": 7,
-    "total": 9
+    "total": 10
   },
   "composite": {
-    "score": 37,
-    "label": "Mixed",
-    "tone": "neutral",
+    "score": 28,
+    "label": "Risk-off",
+    "tone": "risk_off",
     "contributions": [
       {
         "name": "Volatility index",
-        "effect": 12.8,
+        "effect": 11.8,
         "tone": "risk_on"
       },
       {
         "name": "10-year Treasury yield",
-        "effect": -11.1,
-        "tone": "risk_off"
-      },
-      {
-        "name": "Credit complex",
-        "effect": -7.6,
-        "tone": "risk_off"
-      },
-      {
-        "name": "US dollar index",
-        "effect": -6.7,
+        "effect": -11.6,
         "tone": "risk_off"
       },
       {
         "name": "Gold",
-        "effect": -5.8,
+        "effect": -11.1,
+        "tone": "risk_off"
+      },
+      {
+        "name": "US dollar index",
+        "effect": -8.9,
+        "tone": "risk_off"
+      },
+      {
+        "name": "Credit complex",
+        "effect": -6.6,
         "tone": "risk_off"
       }
     ]
   },
   "history": [
-    67.8,
-    73.7,
-    79.1,
+    73.6,
+    79.0,
     69.5,
     70.4,
     61.7,
     70.3,
-    61.1,
-    57.3,
-    76.0,
-    47.2,
-    33.9,
-    60.4,
-    51.3,
-    26.9,
-    43.6,
-    42.6,
-    11.2,
-    15.3,
-    16.6,
-    25.6,
-    47.6,
+    61.2,
+    57.4,
+    77.9,
+    49.2,
+    36.1,
+    62.5,
+    53.4,
+    29.1,
+    45.7,
+    44.7,
+    11.5,
+    15.5,
+    16.8,
+    25.7,
+    47.4,
     52.5,
-    68.5,
-    72.1,
-    85.0,
-    69.0,
-    65.0,
-    43.6,
-    35.5
+    68.3,
+    72.0,
+    86.8,
+    70.9,
+    66.9,
+    45.6,
+    39.1,
+    27.6
   ],
   "narrative": {
-    "text": "Technology and Industrials outperformed while volatility eased. Long-term rates climbed and the dollar strengthened, though most sectors advanced.",
-    "short": "Technology led gains as volatility eased and long-term rates climbed.",
+    "text": "Volatility dropped sharply and gold prices rose, signaling a defensive shift. Technology and Industrials led sector gains, while Health Care and Consumer Staples lagged.",
+    "short": "Volatility eased while long-term government bond yields climbed.",
     "source": "llm",
     "short_source": "llm"
   },
-  "generated_at": "2026-12-02T11:43:43.888053+00:00"
+  "generated_at": "2026-12-03T15:48:08.418592+00:00"
 }

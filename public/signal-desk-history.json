@@ -358,5 +358,11 @@
     "score": 37,
     "label": "Mixed",
     "tone": "neutral"
+  },
+  {
+    "date": "2026-12-03",
+    "score": 28,
+    "label": "Risk-off",
+    "tone": "risk_off"
   }
 ]
