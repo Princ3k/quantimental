@@ -1,6 +1,6 @@
 {
   "available": true,
-  "generated_at": "2026-12-04T09:10:45.522859+00:00",
+  "generated_at": "2026-12-04T10:50:30.882318+00:00",
   "as_of": "2026-12-03",
   "scanned": 517,
   "universe": 522,
@@ -249,6 +249,19 @@
       "context": "The market was flat today and Information Technology rose 1.4%, so most of this was specific to Cloudflare."
     },
     {
+      "ticker": "SNDK",
+      "price": 101.12,
+      "change_percent": 12.27,
+      "typical_percent": 12.79,
+      "multiple": 1.0,
+      "direction": "up",
+      "period_percent": 4.22,
+      "volume": 149292600,
+      "company": "Sandisk",
+      "sector": "Information Technology",
+      "context": "The market was flat today and Information Technology rose 1.4%, so most of this was specific to Sandisk."
+    },
+    {
       "ticker": "NBIS",
       "price": 114.85,
       "change_percent": 12.25,
@@ -260,20 +273,6 @@
       "company": "Nebius Group",
       "sector": "Information Technology",
       "context": "The market was flat today and Information Technology rose 1.4%, so most of this was specific to Nebius Group."
-    },
-    {
-      "ticker": "HRL",
-      "price": 19.51,
-      "change_percent": -11.6,
-      "typical_percent": 2.93,
-      "multiple": 4.0,
-      "direction": "down",
-      "period_percent": -15.72,
-      "volume": 22480200,
-      "company": "Hormel Foods",
-      "sector": "Consumer Staples",
-      "headline": "Hormel Foods is down 11.6% today, 4.0x its typical 2.9% daily move.",
-      "context": "The market was flat today and Consumer Staples was flat, so most of this was specific to Hormel Foods."
     }
   ],
   "threshold": {
