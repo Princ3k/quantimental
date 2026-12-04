@@ -1,8 +1,8 @@
 {
   "available": true,
-  "generated_at": "2026-12-03T21:13:16.123044+00:00",
+  "generated_at": "2026-12-04T09:10:45.522859+00:00",
   "as_of": "2026-12-03",
-  "scanned": 518,
+  "scanned": 517,
   "universe": 522,
   "unusual_count": 11,
   "rising": 9,
@@ -16,7 +16,7 @@
       "multiple": 6.3,
       "direction": "up",
       "period_percent": 22.61,
-      "volume": 5816095,
+      "volume": 5835400,
       "company": "Biogen",
       "sector": "Health Care",
       "headline": "Biogen is up 18.7% today, 6.3x its typical 3.0% daily move.",
@@ -30,11 +30,11 @@
       "multiple": 4.9,
       "direction": "up",
       "period_percent": 22.07,
-      "volume": 2835671,
+      "volume": 2852500,
       "company": "F5, Inc.",
       "sector": "Information Technology",
       "headline": "F5, Inc. is up 18.1% today, 4.9x its typical 3.7% daily move.",
-      "context": "The market was flat today and Information Technology rose 1.5%, so most of this was specific to F5, Inc."
+      "context": "The market was flat today and Information Technology rose 1.4%, so most of this was specific to F5, Inc."
     },
     {
       "ticker": "DXCM",
@@ -44,7 +44,7 @@
       "multiple": 4.8,
       "direction": "down",
       "period_percent": -13.31,
-      "volume": 17366802,
+      "volume": 17649700,
       "company": "Dexcom",
       "sector": "Health Care",
       "headline": "Dexcom is down 15.9% today, 4.8x its typical 3.3% daily move.",
@@ -58,7 +58,7 @@
       "multiple": 4.0,
       "direction": "down",
       "period_percent": -15.72,
-      "volume": 20615444,
+      "volume": 22480200,
       "company": "Hormel Foods",
       "sector": "Consumer Staples",
       "headline": "Hormel Foods is down 11.6% today, 4.0x its typical 2.9% daily move.",
@@ -66,17 +66,17 @@
     },
     {
       "ticker": "IBM",
-      "price": 274.86,
-      "change_percent": 8.79,
+      "price": 274.67,
+      "change_percent": 8.71,
       "typical_percent": 2.78,
-      "multiple": 3.2,
+      "multiple": 3.1,
       "direction": "up",
-      "period_percent": 20.27,
-      "volume": 11729725,
+      "period_percent": 20.19,
+      "volume": 13605300,
       "company": "IBM",
       "sector": "Information Technology",
-      "headline": "IBM is up 8.8% today, 3.2x its typical 2.8% daily move.",
-      "context": "The market was flat today and Information Technology rose 1.5%, so most of this was specific to IBM."
+      "headline": "IBM is up 8.7% today, 3.1x its typical 2.8% daily move.",
+      "context": "The market was flat today and Information Technology rose 1.4%, so most of this was specific to IBM."
     },
     {
       "ticker": "FTNT",
@@ -86,11 +86,11 @@
       "multiple": 2.5,
       "direction": "up",
       "period_percent": 24.86,
-      "volume": 10345639,
+      "volume": 10555400,
       "company": "Fortinet",
       "sector": "Information Technology",
       "headline": "Fortinet is up 11.3% today, 2.5x its typical 4.5% daily move.",
-      "context": "The market was flat today and Information Technology rose 1.5%, so most of this was specific to Fortinet."
+      "context": "The market was flat today and Information Technology rose 1.4%, so most of this was specific to Fortinet."
     },
     {
       "ticker": "PANW",
@@ -100,21 +100,21 @@
       "multiple": 2.5,
       "direction": "up",
       "period_percent": 35.89,
-      "volume": 17639335,
+      "volume": 20013300,
       "company": "Palo Alto Networks",
       "sector": "Information Technology",
       "headline": "Palo Alto Networks is up 14.2% today, 2.5x its typical 5.7% daily move.",
-      "context": "The market was flat today and Information Technology rose 1.5%, so most of this was specific to Palo Alto Networks."
+      "context": "The market was flat today and Information Technology rose 1.4%, so most of this was specific to Palo Alto Networks."
     },
     {
       "ticker": "LDOS",
-      "price": 140.85,
-      "change_percent": 6.72,
+      "price": 140.83,
+      "change_percent": 6.71,
       "typical_percent": 3.11,
       "multiple": 2.2,
       "direction": "up",
-      "period_percent": 12.04,
-      "volume": 972197,
+      "period_percent": 12.03,
+      "volume": 1232900,
       "company": "Leidos",
       "sector": "Industrials",
       "headline": "Leidos is up 6.7% today, 2.2x its typical 3.1% daily move.",
@@ -128,25 +128,25 @@
       "multiple": 2.1,
       "direction": "up",
       "period_percent": 14.59,
-      "volume": 21036641,
+      "volume": 23004000,
       "company": "CrowdStrike",
       "sector": "Information Technology",
       "headline": "CrowdStrike is up 13.5% today, 2.1x its typical 6.4% daily move.",
-      "context": "The market was flat today and Information Technology rose 1.5%, so most of this was specific to CrowdStrike."
+      "context": "The market was flat today and Information Technology rose 1.4%, so most of this was specific to CrowdStrike."
     },
     {
       "ticker": "NET",
-      "price": 373.66,
-      "change_percent": 13.24,
+      "price": 373.65,
+      "change_percent": 13.23,
       "typical_percent": 6.44,
       "multiple": 2.1,
       "direction": "up",
-      "period_percent": 24.18,
-      "volume": 9429694,
+      "period_percent": 24.17,
+      "volume": 9911100,
       "company": "Cloudflare",
       "sector": "Information Technology",
       "headline": "Cloudflare is up 13.2% today, 2.1x its typical 6.4% daily move.",
-      "context": "The market was flat today and Information Technology rose 1.5%, so most of this was specific to Cloudflare."
+      "context": "The market was flat today and Information Technology rose 1.4%, so most of this was specific to Cloudflare."
     },
     {
       "ticker": "CSCO",
@@ -156,11 +156,11 @@
       "multiple": 2.0,
       "direction": "up",
       "period_percent": 12.22,
-      "volume": 31676823,
+      "volume": 34209200,
       "company": "Cisco",
       "sector": "Information Technology",
       "headline": "Cisco is up 7.5% today, 2.0x its typical 3.8% daily move.",
-      "context": "The market was flat today and Information Technology rose 1.5%, so most of this was specific to Cisco."
+      "context": "The market was flat today and Information Technology rose 1.4%, so most of this was specific to Cisco."
     }
   ],
   "biggest": [
@@ -172,7 +172,7 @@
       "multiple": 6.3,
       "direction": "up",
       "period_percent": 22.61,
-      "volume": 5816095,
+      "volume": 5835400,
       "company": "Biogen",
       "sector": "Health Care",
       "headline": "Biogen is up 18.7% today, 6.3x its typical 3.0% daily move.",
@@ -186,11 +186,11 @@
       "multiple": 4.9,
       "direction": "up",
       "period_percent": 22.07,
-      "volume": 2835671,
+      "volume": 2852500,
       "company": "F5, Inc.",
       "sector": "Information Technology",
       "headline": "F5, Inc. is up 18.1% today, 4.9x its typical 3.7% daily move.",
-      "context": "The market was flat today and Information Technology rose 1.5%, so most of this was specific to F5, Inc."
+      "context": "The market was flat today and Information Technology rose 1.4%, so most of this was specific to F5, Inc."
     },
     {
       "ticker": "DXCM",
@@ -200,7 +200,7 @@
       "multiple": 4.8,
       "direction": "down",
       "period_percent": -13.31,
-      "volume": 17366802,
+      "volume": 17649700,
       "company": "Dexcom",
       "sector": "Health Care",
       "headline": "Dexcom is down 15.9% today, 4.8x its typical 3.3% daily move.",
@@ -214,11 +214,11 @@
       "multiple": 2.5,
       "direction": "up",
       "period_percent": 35.89,
-      "volume": 17639335,
+      "volume": 20013300,
       "company": "Palo Alto Networks",
       "sector": "Information Technology",
       "headline": "Palo Alto Networks is up 14.2% today, 2.5x its typical 5.7% daily move.",
-      "context": "The market was flat today and Information Technology rose 1.5%, so most of this was specific to Palo Alto Networks."
+      "context": "The market was flat today and Information Technology rose 1.4%, so most of this was specific to Palo Alto Networks."
     },
     {
       "ticker": "CRWD",
@@ -228,25 +228,25 @@
       "multiple": 2.1,
       "direction": "up",
       "period_percent": 14.59,
-      "volume": 21036641,
+      "volume": 23004000,
       "company": "CrowdStrike",
       "sector": "Information Technology",
       "headline": "CrowdStrike is up 13.5% today, 2.1x its typical 6.4% daily move.",
-      "context": "The market was flat today and Information Technology rose 1.5%, so most of this was specific to CrowdStrike."
+      "context": "The market was flat today and Information Technology rose 1.4%, so most of this was specific to CrowdStrike."
     },
     {
       "ticker": "NET",
-      "price": 373.66,
-      "change_percent": 13.24,
+      "price": 373.65,
+      "change_percent": 13.23,
       "typical_percent": 6.44,
       "multiple": 2.1,
       "direction": "up",
-      "period_percent": 24.18,
-      "volume": 9429694,
+      "period_percent": 24.17,
+      "volume": 9911100,
       "company": "Cloudflare",
       "sector": "Information Technology",
       "headline": "Cloudflare is up 13.2% today, 2.1x its typical 6.4% daily move.",
-      "context": "The market was flat today and Information Technology rose 1.5%, so most of this was specific to Cloudflare."
+      "context": "The market was flat today and Information Technology rose 1.4%, so most of this was specific to Cloudflare."
     },
     {
       "ticker": "NBIS",
@@ -256,10 +256,10 @@
       "multiple": 0.8,
       "direction": "up",
       "period_percent": 7.38,
-      "volume": 29457385,
+      "volume": 30336600,
       "company": "Nebius Group",
       "sector": "Information Technology",
-      "context": "The market was flat today and Information Technology rose 1.5%, so most of this was specific to Nebius Group."
+      "context": "The market was flat today and Information Technology rose 1.4%, so most of this was specific to Nebius Group."
     },
     {
       "ticker": "HRL",
@@ -269,7 +269,7 @@
       "multiple": 4.0,
       "direction": "down",
       "period_percent": -15.72,
-      "volume": 20615444,
+      "volume": 22480200,
       "company": "Hormel Foods",
       "sector": "Consumer Staples",
       "headline": "Hormel Foods is down 11.6% today, 4.0x its typical 2.9% daily move.",
