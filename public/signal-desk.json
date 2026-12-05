@@ -1,7 +1,7 @@
 {
   "available": true,
   "context": "Roughly more cautious with the last two weeks.",
-  "as_of": "2026-12-04T21:27:51.132170+00:00",
+  "as_of": "2026-12-05T03:01:55.008967+00:00",
   "lookback_days": 5,
   "signals": [
     {
@@ -9,9 +9,9 @@
       "name": "Gold",
       "text": "Gold bid \u2014 a defensive tilt",
       "direction": "up",
-      "delta": "+4.7%",
-      "change_percent": 4.68,
-      "z_score": 1.23,
+      "delta": "+5.0%",
+      "change_percent": 4.96,
+      "z_score": 1.31,
       "risk_tone": "risk_off",
       "notable": true
     },
@@ -21,8 +21,8 @@
       "text": "Dollar strengthening",
       "direction": "up",
       "delta": "+0.9%",
-      "change_percent": 0.88,
-      "z_score": 0.98,
+      "change_percent": 0.85,
+      "z_score": 0.94,
       "risk_tone": "risk_off",
       "notable": true
     },
@@ -53,9 +53,9 @@
       "name": "Volatility index",
       "text": "Volatility easing \u2014 a calmer tape",
       "direction": "down",
-      "delta": "21.8",
-      "change_percent": -8.4,
-      "z_score": -0.65,
+      "delta": "21.7",
+      "change_percent": -8.99,
+      "z_score": -0.68,
       "risk_tone": "risk_on",
       "notable": false
     },
@@ -73,11 +73,11 @@
     {
       "category": "COMMODITIES",
       "name": "Crude oil",
-      "text": "Crude oil little changed",
-      "direction": "flat",
-      "delta": "-0.0%",
-      "change_percent": -0.05,
-      "z_score": -0.13,
+      "text": "Crude pushing higher",
+      "direction": "up",
+      "delta": "+0.1%",
+      "change_percent": 0.08,
+      "z_score": -0.12,
       "risk_tone": "neutral",
       "notable": false
     }
@@ -92,24 +92,24 @@
         "z_score": 1.25
       },
       {
-        "symbol": "XLE",
-        "name": "Energy",
-        "change_percent": 1.99,
-        "z_score": 0.36
-      },
-      {
         "symbol": "XLU",
         "name": "Utilities",
         "change_percent": 1.55,
         "z_score": 0.67
+      },
+      {
+        "symbol": "XLB",
+        "name": "Materials",
+        "change_percent": 0.84,
+        "z_score": 0.18
       }
     ],
     "laggards": [
       {
         "symbol": "XLF",
         "name": "Financials",
-        "change_percent": -1.26,
-        "z_score": -0.73
+        "change_percent": -1.24,
+        "z_score": -0.72
       },
       {
         "symbol": "XLP",
@@ -124,23 +124,23 @@
         "z_score": -0.04
       }
     ],
-    "breadth": 70,
-    "advancing": 7,
-    "total": 10
+    "breadth": 67,
+    "advancing": 6,
+    "total": 9
   },
   "composite": {
-    "score": 36,
+    "score": 35,
     "label": "Mixed",
     "tone": "neutral",
     "contributions": [
       {
         "name": "Gold",
-        "effect": -7.4,
+        "effect": -7.9,
         "tone": "risk_off"
       },
       {
         "name": "US dollar index",
-        "effect": -5.9,
+        "effect": -5.6,
         "tone": "risk_off"
       },
       {
@@ -149,23 +149,23 @@
         "tone": "risk_off"
       },
       {
-        "name": "Sector breadth",
-        "effect": 4.0,
+        "name": "Volatility index",
+        "effect": 4.1,
         "tone": "risk_on"
       },
       {
-        "name": "Volatility index",
-        "effect": 3.9,
-        "tone": "risk_on"
+        "name": "10-year Treasury yield",
+        "effect": -3.8,
+        "tone": "risk_off"
       }
     ]
   },
   "history": [
-    79.0,
-    69.5,
-    70.4,
-    61.7,
-    70.3,
+    77.0,
+    67.5,
+    68.4,
+    59.7,
+    68.3,
     61.2,
     57.4,
     78.0,
@@ -174,29 +174,29 @@
     62.5,
     53.4,
     29.2,
-    45.7,
-    44.7,
-    11.6,
-    15.7,
+    43.7,
+    42.7,
+    9.6,
+    13.7,
     16.9,
     25.7,
     47.5,
     52.5,
     68.3,
     72.1,
-    86.8,
-    71.0,
-    67.0,
-    45.7,
-    39.2,
-    30.5,
-    36.0
+    84.8,
+    69.0,
+    65.0,
+    43.7,
+    37.2,
+    28.5,
+    34.0
   ],
   "narrative": {
-    "text": "Gold and the dollar strengthened over five days. Credit markets softened, and volatility eased. Industrials and energy led sector gains.",
-    "short": "Gold and the dollar rose while credit markets softened.",
+    "text": "Defensive assets outperformed as gold rose sharply and the dollar gained. Volatility eased, though credit markets softened slightly.",
+    "short": "Gold surged 5% as investors sought safety, while the US dollar strengthened.",
     "source": "llm",
     "short_source": "llm"
   },
-  "generated_at": "2026-12-04T21:27:51.976266+00:00"
+  "generated_at": "2026-12-05T03:01:55.380488+00:00"
 }
