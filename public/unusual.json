@@ -1,6 +1,6 @@
 {
   "available": true,
-  "generated_at": "2026-12-04T22:00:29.100259+00:00",
+  "generated_at": "2026-12-05T03:08:07.533238+00:00",
   "as_of": "2026-12-04",
   "scanned": 517,
   "universe": 522,
@@ -16,7 +16,7 @@
       "multiple": 2.0,
       "direction": "up",
       "period_percent": 7.08,
-      "volume": 1122870,
+      "volume": 1123000,
       "company": "Ulta Beauty",
       "sector": "Consumer Discretionary",
       "headline": "Ulta Beauty is up 5.9% today, 2.0x its typical 2.9% daily move.",
@@ -32,7 +32,7 @@
       "multiple": 1.0,
       "direction": "down",
       "period_percent": 4.88,
-      "volume": 27973595,
+      "volume": 28159300,
       "company": "Nebius Group",
       "sector": "Information Technology",
       "context": "The market was flat today and Information Technology fell 2.5%, so most of this was specific to Nebius Group."
@@ -45,7 +45,7 @@
       "multiple": 0.9,
       "direction": "down",
       "period_percent": -0.53,
-      "volume": 10866966,
+      "volume": 10915900,
       "company": "Applied Optoelectronics",
       "sector": "Information Technology",
       "context": "The market was flat today and Information Technology fell 2.5%, so most of this was specific to Applied Optoelectronics."
@@ -58,7 +58,7 @@
       "multiple": 1.2,
       "direction": "down",
       "period_percent": -8.91,
-      "volume": 8593380,
+      "volume": 8618600,
       "company": "Arm Holdings",
       "sector": "Information Technology",
       "context": "The market was flat today and Information Technology fell 2.5%, so most of this was specific to Arm Holdings."
@@ -71,7 +71,7 @@
       "multiple": 1.0,
       "direction": "down",
       "period_percent": 13.66,
-      "volume": 9179278,
+      "volume": 9703000,
       "company": "Coherent Corp.",
       "sector": "Information Technology",
       "context": "The market was flat today and Information Technology fell 2.5%, so most of this was specific to Coherent Corp."
@@ -84,7 +84,7 @@
       "multiple": 1.4,
       "direction": "down",
       "period_percent": -11.8,
-      "volume": 56002153,
+      "volume": 56511500,
       "company": "Oracle Corporation",
       "sector": "Information Technology",
       "context": "The market was flat today and Information Technology fell 2.5%, so most of this was specific to Oracle Corporation."
@@ -97,7 +97,7 @@
       "multiple": 1.8,
       "direction": "up",
       "period_percent": 35.59,
-      "volume": 9513047,
+      "volume": 9773600,
       "company": "Fortinet",
       "sector": "Information Technology",
       "context": "The market was flat today and Information Technology fell 2.5% \u2014 so Fortinet moved against its sector."
@@ -110,7 +110,7 @@
       "multiple": 1.1,
       "direction": "down",
       "period_percent": 3.39,
-      "volume": 849082,
+      "volume": 858100,
       "company": "Monolithic Power Systems",
       "sector": "Information Technology",
       "context": "The market was flat today and Information Technology fell 2.5%, so most of this was specific to Monolithic Power Systems."
@@ -123,7 +123,7 @@
       "multiple": 0.9,
       "direction": "down",
       "period_percent": -7.78,
-      "volume": 34429562,
+      "volume": 34571500,
       "company": "Advanced Micro Devices",
       "sector": "Information Technology",
       "context": "The market was flat today and Information Technology fell 2.5%, so most of this was specific to Advanced Micro Devices."
