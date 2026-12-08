@@ -33,6 +33,16 @@ the root directory is the step that breaks the build if you skip it.**
    is built to run without one — `/health` reports which subsystems are live.
 
 4. **Settings → Networking → Generate Domain.**
+5. *Optional, recommended:* **Settings → Volumes → New Volume**, mount path
+   `/data`, then add one more variable:
+
+   | Variable | Value |
+   | --- | --- |
+   | `MARKETAUX_CACHE_PATH` | `/data/marketaux-cache.json` |
+
+   This is what makes the MarketAux cache survive a redeploy. Skip it and the
+   app behaves exactly as it did before the variable existed — see
+   **MarketAux and the daily quota** below for why it is worth the two clicks.
 
 Verify:
 
@@ -49,6 +59,37 @@ numpy and pandas ship version-specific wheels, so this matters.
 **Resource use:** ~180 MB RAM steady, near-idle CPU between requests. That sits
 inside Hobby's included $5 usage credit. Adding Postgres later would push past
 it.
+
+### MarketAux and the daily quota
+
+The free tier allows **100 requests a day across every ticker**, so a wasted
+request is a wasted 1% of the day, not a wasted millisecond. Three things keep
+the app inside it, and they are worth understanding together because each one
+only closes part of the hole:
+
+1. **The stock page asks for `depth=fast`**, which skips sentiment entirely.
+   Sentiment is fetched when a reader clicks through for it. Before this, every
+   page view spent a request whether or not anyone wanted sentiment.
+2. **A six-hour TTL** caps one ticker at `ceil(86400 / 21600)` = **4 requests a
+   day**, worst case. At the previous thirty minutes it was 48 — one popular
+   ticker could eat half the day's budget by itself.
+3. **`MARKETAUX_CACHE_PATH`** carries that cache across restarts. Without it a
+   redeploy empties the cache and the next visitor to each ticker pays again,
+   which during an active day of deploys undoes much of (2).
+
+The cache is a single JSON file, rewritten atomically, holding one entry per
+ticker-and-limit with a wall-clock deadline. Wall-clock rather than monotonic
+is forced by the restart: `time.monotonic()` counts from a zero each process
+picks for itself, so a deadline written by one process means nothing to the
+next.
+
+It degrades rather than fails. No variable, an unwritable mount, a corrupt or
+half-written file, a value that will not serialise — each costs persistence and
+nothing else, because a cache must never be able to take down a request
+handler. A missing or unreadable file is treated as a cold start.
+
+Only MarketAux gets this. Reddit and Yahoo need no key and have no daily
+ceiling, so a restart costs them one request rather than a share of a budget.
 
 ## 2. Frontend → Vercel
 

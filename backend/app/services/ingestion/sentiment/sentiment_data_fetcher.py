@@ -26,6 +26,7 @@ Design philosophy:
 import asyncio
 import html
 import logging
+import os
 import re
 import time
 import xml.etree.ElementTree as ET
@@ -39,6 +40,7 @@ import trafilatura
 from app.core.config import get_settings
 from app.core.redaction import safe_detail
 from app.core.source_health import source_health
+from app.utils.ttl_cache import PersistentTTLCache as _PersistentTTLCache
 from app.utils.ttl_cache import TTLCache as _TTLCache
 
 logger = logging.getLogger(__name__)
@@ -125,11 +127,25 @@ YAHOO_CACHE_TTL = 300.0
 # a request; it now asks for `fast` and fetches sentiment on demand. See the
 # `/analyze` route.
 #
-# What this does not fix: the cache is in-process, so a redeploy empties it and
-# the next visitor to each ticker pays again. Surviving that needs a shared
-# cache, which is a service this does not have room for — the API runs on a
-# single worker on Railway's Hobby plan with no database attached.
+# The cache also survives a redeploy when MARKETAUX_CACHE_PATH points at
+# persistent storage — see _marketaux_cache below. Without it a redeploy empties
+# the cache and the next visitor to each ticker spends the quota again, which is
+# the other half of the original problem.
 MARKETAUX_CACHE_TTL = 21600.0
+
+# Where to keep the MarketAux cache across restarts. Unset — the default, and
+# what every test and local run sees — means memory only, exactly as before.
+#
+# This is deliberately not a Settings field: Settings is read once per process
+# via @lru_cache and is the shape /health reports on, and a cache location is
+# neither a credential nor something /health should claim is "working". It is
+# read once here because a path that changed under a running process would
+# silently split the cache across two files.
+#
+# Only MarketAux gets this. Reddit and Yahoo need no key and have no daily
+# ceiling, so for them a restart costs one request, not a share of a budget —
+# persisting them would be filesystem writes bought for nothing.
+MARKETAUX_CACHE_PATH = os.getenv("MARKETAUX_CACHE_PATH", "").strip()
 
 # A 402 means the day's quota is gone. Nothing is gained by asking again, and
 # continuing to hammer an endpoint that can only refuse is how a key gets
@@ -178,7 +194,7 @@ class _RequestGate:
 _reddit_cache = _TTLCache(REDDIT_CACHE_TTL)
 _reddit_gate = _RequestGate(REDDIT_REQUEST_SPACING)
 _yahoo_cache = _TTLCache(YAHOO_CACHE_TTL)
-_marketaux_cache = _TTLCache(MARKETAUX_CACHE_TTL)
+_marketaux_cache = _PersistentTTLCache(MARKETAUX_CACHE_TTL, MARKETAUX_CACHE_PATH)
 
 # Set when MarketAux answers 402. Like the Reddit one this is shared across
 # every ticker, because the quota is per account, not per symbol.
