@@ -1,28 +1,28 @@
 {
   "available": true,
   "context": "Roughly more cautious with the last two weeks.",
-  "as_of": "2026-12-05T03:01:55.008967+00:00",
+  "as_of": "2026-12-08T02:54:50.152492+00:00",
   "lookback_days": 5,
   "signals": [
+    {
+      "category": "CREDIT",
+      "name": "High-yield credit",
+      "text": "High-yield credit under pressure",
+      "direction": "down",
+      "delta": "-0.6%",
+      "change_percent": -0.6,
+      "z_score": -1.24,
+      "risk_tone": "risk_off",
+      "notable": true
+    },
     {
       "category": "COMMODITIES",
       "name": "Gold",
       "text": "Gold bid \u2014 a defensive tilt",
       "direction": "up",
-      "delta": "+5.0%",
-      "change_percent": 4.96,
-      "z_score": 1.31,
-      "risk_tone": "risk_off",
-      "notable": true
-    },
-    {
-      "category": "FX",
-      "name": "US dollar index",
-      "text": "Dollar strengthening",
-      "direction": "up",
-      "delta": "+0.9%",
-      "change_percent": 0.85,
-      "z_score": 0.94,
+      "delta": "+3.7%",
+      "change_percent": 3.73,
+      "z_score": 0.99,
       "risk_tone": "risk_off",
       "notable": true
     },
@@ -38,47 +38,47 @@
       "notable": true
     },
     {
-      "category": "CREDIT",
-      "name": "High-yield credit",
-      "text": "High-yield credit under pressure",
-      "direction": "down",
-      "delta": "-0.3%",
-      "change_percent": -0.34,
-      "z_score": -0.71,
-      "risk_tone": "risk_off",
-      "notable": false
-    },
-    {
-      "category": "VOL",
-      "name": "Volatility index",
-      "text": "Volatility easing \u2014 a calmer tape",
-      "direction": "down",
-      "delta": "21.7",
-      "change_percent": -8.99,
-      "z_score": -0.68,
-      "risk_tone": "risk_on",
-      "notable": false
-    },
-    {
       "category": "RATES",
       "name": "10-year Treasury yield",
       "text": "Long-term rates climbing",
       "direction": "up",
-      "delta": "+9bp",
-      "change_percent": 1.74,
-      "z_score": 0.64,
+      "delta": "+8bp",
+      "change_percent": 1.65,
+      "z_score": 0.59,
       "risk_tone": "risk_off",
       "notable": false
     },
     {
       "category": "COMMODITIES",
       "name": "Crude oil",
-      "text": "Crude pushing higher",
-      "direction": "up",
-      "delta": "+0.1%",
-      "change_percent": 0.08,
-      "z_score": -0.12,
+      "text": "Crude sliding",
+      "direction": "down",
+      "delta": "-1.6%",
+      "change_percent": -1.57,
+      "z_score": -0.33,
       "risk_tone": "neutral",
+      "notable": false
+    },
+    {
+      "category": "VOL",
+      "name": "Volatility index",
+      "text": "Volatility rising \u2014 more uncertainty priced in",
+      "direction": "up",
+      "delta": "23.3",
+      "change_percent": 5.92,
+      "z_score": 0.29,
+      "risk_tone": "risk_off",
+      "notable": false
+    },
+    {
+      "category": "FX",
+      "name": "US dollar index",
+      "text": "Dollar strengthening",
+      "direction": "up",
+      "delta": "+0.3%",
+      "change_percent": 0.32,
+      "z_score": 0.25,
+      "risk_tone": "risk_off",
       "notable": false
     }
   ],
@@ -86,117 +86,117 @@
     "available": true,
     "leaders": [
       {
-        "symbol": "XLI",
-        "name": "Industrials",
-        "change_percent": 3.07,
-        "z_score": 1.25
-      },
-      {
         "symbol": "XLU",
         "name": "Utilities",
-        "change_percent": 1.55,
-        "z_score": 0.67
-      },
-      {
-        "symbol": "XLB",
-        "name": "Materials",
-        "change_percent": 0.84,
-        "z_score": 0.18
-      }
-    ],
-    "laggards": [
-      {
-        "symbol": "XLF",
-        "name": "Financials",
-        "change_percent": -1.24,
-        "z_score": -0.72
+        "change_percent": 1.38,
+        "z_score": 0.58
       },
       {
         "symbol": "XLP",
         "name": "Consumer Staples",
-        "change_percent": -0.06,
-        "z_score": -0.22
+        "change_percent": 1.36,
+        "z_score": 0.46
+      },
+      {
+        "symbol": "XLV",
+        "name": "Health Care",
+        "change_percent": 1.11,
+        "z_score": 0.31
+      }
+    ],
+    "laggards": [
+      {
+        "symbol": "XLK",
+        "name": "Technology",
+        "change_percent": -2.85,
+        "z_score": -0.76
       },
       {
         "symbol": "XLY",
         "name": "Consumer Discretionary",
-        "change_percent": -0.02,
-        "z_score": -0.04
+        "change_percent": -2.46,
+        "z_score": -1.0
+      },
+      {
+        "symbol": "XLF",
+        "name": "Financials",
+        "change_percent": -1.09,
+        "z_score": -0.63
       }
     ],
-    "breadth": 67,
-    "advancing": 6,
-    "total": 9
+    "breadth": 50,
+    "advancing": 5,
+    "total": 10
   },
   "composite": {
-    "score": 35,
-    "label": "Mixed",
-    "tone": "neutral",
+    "score": 31,
+    "label": "Risk-off",
+    "tone": "risk_off",
     "contributions": [
       {
-        "name": "Gold",
-        "effect": -7.9,
-        "tone": "risk_off"
-      },
-      {
-        "name": "US dollar index",
-        "effect": -5.6,
-        "tone": "risk_off"
-      },
-      {
         "name": "Credit complex",
-        "effect": -4.8,
+        "effect": -6.4,
+        "tone": "risk_off"
+      },
+      {
+        "name": "Gold",
+        "effect": -5.9,
+        "tone": "risk_off"
+      },
+      {
+        "name": "10-year Treasury yield",
+        "effect": -3.5,
         "tone": "risk_off"
       },
       {
         "name": "Volatility index",
-        "effect": 4.1,
-        "tone": "risk_on"
+        "effect": -1.7,
+        "tone": "risk_off"
       },
       {
-        "name": "10-year Treasury yield",
-        "effect": -3.8,
+        "name": "US dollar index",
+        "effect": -1.5,
         "tone": "risk_off"
       }
     ]
   },
   "history": [
-    77.0,
-    67.5,
-    68.4,
-    59.7,
-    68.3,
-    61.2,
-    57.4,
+    69.5,
+    70.5,
+    61.8,
+    70.3,
+    61.3,
+    57.5,
     78.0,
     49.3,
-    36.2,
+    36.3,
     62.5,
-    53.4,
+    53.5,
     29.2,
-    43.7,
-    42.7,
-    9.6,
-    13.7,
-    16.9,
-    25.7,
+    45.8,
+    44.8,
+    11.7,
+    15.7,
+    17.0,
+    25.8,
     47.5,
-    52.5,
-    68.3,
+    52.6,
+    68.4,
     72.1,
-    84.8,
-    69.0,
-    65.0,
-    43.7,
-    37.2,
-    28.5,
-    34.0
+    86.9,
+    71.0,
+    67.0,
+    45.8,
+    39.3,
+    30.6,
+    37.6,
+    30.9
   ],
   "narrative": {
-    "text": "Defensive assets outperformed as gold rose sharply and the dollar gained. Volatility eased, though credit markets softened slightly.",
-    "short": "Gold surged 5% as investors sought safety, while the US dollar strengthened.",
+    "text": "Technology and consumer discretionary shares fell sharply while utilities and staples rose. Gold gained significantly, and high-yield credit prices dropped.",
+    "short": "Investors fled tech stocks for utilities as gold prices surged.",
     "source": "llm",
     "short_source": "llm"
   },
-  "generated_at": "2026-12-05T03:01:55.380488+00:00"
+  "generated_at": "2026-12-08T02:54:50.608801+00:00"
 }
