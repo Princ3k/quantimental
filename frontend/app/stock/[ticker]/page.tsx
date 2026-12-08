@@ -384,6 +384,18 @@ export default async function StockPage({
                 {headlineAge(stock.nw.at)}.
               </p>
             )}
+
+            {stock.y?.s && (
+              <p className="text-ink-3 mt-1.5 text-[0.875rem] leading-relaxed">
+                {/* What the coverage was about, across the headlines and any
+                    filing — as against `nw` above, which is one headline
+                    verbatim. Still its own sentence and still not joined to the
+                    move: the generator is barred from causal language, and
+                    putting this next to the price here would say what the
+                    sentence itself is forbidden to. */}
+                {stock.y.s}
+              </p>
+            )}
           </>
         ) : (
           <p className="text-ink-2 mt-7 text-lg leading-relaxed">

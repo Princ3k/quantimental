@@ -87,6 +87,26 @@ export interface SnapshotStock {
     at?: string | null
   }
   /**
+   * What this company's coverage was about, written from the archived
+   * headlines and 8-K text.
+   *
+   * Only on rows the scan already flagged — a move worth twice the stock's
+   * typical day, or coverage at three times its own baseline. Everything else
+   * gets `nw` and nothing more, because there is nothing to characterise.
+   *
+   * It describes the coverage and never its effect on the price. The generator
+   * is held to that by two tests it has to pass before publishing: one for
+   * forecasting, one for causal language. A sentence that fails either is
+   * replaced by a template built from the same evidence, which is what `src`
+   * distinguishes.
+   */
+  y?: {
+    /** The sentence. At most 240 characters. */
+    s: string
+    /** `llm` when a model wrote it, `template` when the deterministic path did. */
+    src: 'llm' | 'template'
+  }
+  /**
    * The 8-K this company filed for this session, if it filed one.
    *
    * Present on roughly twenty rows a day. It is a fact about a document, not

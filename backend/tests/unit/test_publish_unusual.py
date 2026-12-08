@@ -71,9 +71,19 @@ def published(tmp_path, monkeypatch):
         measured: dict[str, dict],
         archive: dict = NOT_YET_SWEPT,
         flags: tuple[str, ...] = ("--attention",),
+        multiple: float = 1.5,
     ):
         out = tmp_path / "unusual.json"
         swept: list[list[str]] = []
+
+        # main() now archives headlines and filing text and writes a grounded
+        # sentence. Left alone those default to `backend/data/`, so a test run
+        # would deposit shards in the working tree — point them at tmp_path and
+        # keep the model out of it, so the template is what is exercised.
+        monkeypatch.setattr(pu.headline_archive, "ARCHIVE_DIR", tmp_path / "headlines")
+        monkeypatch.setattr(pu.filing_archive, "ARCHIVE_DIR", tmp_path / "filings")
+        monkeypatch.setattr(pu.sentence_archive, "ARCHIVE_DIR", tmp_path / "sentences")
+        monkeypatch.setattr(pu.grounded.grounded_writer, "_client", False)
 
         monkeypatch.setattr(pu.sys, "argv", ["publish_unusual.py", str(out), *flags])
         monkeypatch.setattr(pu, "scan", lambda: {
@@ -114,7 +124,9 @@ def published(tmp_path, monkeypatch):
         # The multiple is computed elsewhere and tested there; here it only has
         # to be present so `vx` travels with `v`.
         monkeypatch.setattr(
-            pu.attention_archive, "attention_multiple", lambda archive, ticker, v: 1.5
+            pu.attention_archive,
+            "attention_multiple",
+            lambda archive, ticker, v: multiple,
         )
 
         assert pu.main() == 0
@@ -417,3 +429,340 @@ class TestHeadlinesReachTheSnapshot:
 
         assert all("nw" not in row for row in rows)
         assert [row["v"] for row in rows] == [169.48, 211.07, 12.0]
+
+
+class TestSentencesReachTheSnapshot:
+    """
+    The retrieval-grounded sentence: which rows get one, and what stops one.
+
+    The selection rule is the part worth pinning down. A sentence for every
+    ticker every evening is 503 model calls to say "ordinary day" 480 times,
+    and the free tier it runs on would not take it — so it is spent only where
+    the site already tells a reader something was unusual.
+    """
+
+    @staticmethod
+    def _rows() -> list[dict]:
+        return [
+            # Moved unusually: 3.1x its typical day.
+            {"t": "NVDA", "x": 3.1, "vx": None},
+            # Covered unusually: 4.0x its own baseline.
+            {"t": "AMD", "x": 0.4, "vx": 4.0},
+            # Neither. An ordinary day for an ordinary stock.
+            {"t": "KO", "x": 0.3, "vx": 1.1},
+        ]
+
+    @pytest.fixture
+    def archive(self, tmp_path, monkeypatch):
+        """A corpus holding one headline for each of the three stocks."""
+        headlines = tmp_path / "headlines"
+        filings = tmp_path / "filings"
+        monkeypatch.setattr(pu.headline_archive, "ARCHIVE_DIR", headlines)
+        monkeypatch.setattr(pu.filing_archive, "ARCHIVE_DIR", filings)
+        monkeypatch.setattr(pu.sentence_archive, "ARCHIVE_DIR", tmp_path / "sentences")
+
+        pu.headline_archive.append(
+            {
+                "NVDA": {"title": "Nvidia CEO resigns", "publisher": "Reuters", "at": ""},
+                "AMD": {"title": "AMD lifts chip guidance", "publisher": "CNBC", "at": ""},
+                "KO": {"title": "Coca-Cola names a new CFO", "publisher": "WSJ", "at": ""},
+            },
+            "2026-12-01",
+            headlines,
+        )
+        # A filing behind the two notable rows. Without one the template says
+        # only what `nw` already quotes verbatim, and the row is left alone —
+        # which is its own test below.
+        pu.filing_archive.append(
+            {
+                "NVDA": {
+                    "items": ["5.02"],
+                    "phrase": "a change among its officers",
+                    "text": "Item 5.02. The Board accepted a resignation.",
+                },
+                "AMD": {
+                    "items": ["2.02"],
+                    "phrase": "its quarterly results",
+                    "text": "Item 2.02. Results for the quarter ended September 30.",
+                },
+            },
+            "2026-12-01",
+            filings,
+        )
+        return headlines, filings
+
+    @pytest.fixture(autouse=True)
+    def no_model(self, monkeypatch):
+        """No Groq in the tests — the template is the path under test."""
+        monkeypatch.setattr(pu.grounded.grounded_writer, "_client", False)
+
+    def test_an_unusual_move_gets_a_sentence(self, archive):
+        rows = self._rows()
+        pu._attach_explanations(rows, "2026-12-01", generate=True)
+
+        nvda = next(row for row in rows if row["t"] == "NVDA")
+        assert "Nvidia CEO resigns" in nvda["y"]["s"]
+        assert nvda["y"]["src"] == "template"
+
+    def test_unusual_coverage_gets_one_too(self, archive):
+        # A stock that barely moved but is being written about three times as
+        # much as normal is exactly a row a reader wants explained.
+        rows = self._rows()
+        pu._attach_explanations(rows, "2026-12-01", generate=True)
+
+        assert "AMD lifts chip guidance" in next(r for r in rows if r["t"] == "AMD")["y"]["s"]
+
+    def test_a_template_repeating_only_the_headline_is_skipped(
+        self, tmp_path, monkeypatch
+    ):
+        # `nw` already shows the reader that headline, verbatim, on the line
+        # above. Two renderings of one headline is not a description.
+        monkeypatch.setattr(pu.headline_archive, "ARCHIVE_DIR", tmp_path / "h")
+        monkeypatch.setattr(pu.filing_archive, "ARCHIVE_DIR", tmp_path / "f")
+        monkeypatch.setattr(pu.sentence_archive, "ARCHIVE_DIR", tmp_path / "s")
+        pu.headline_archive.append(
+            {"NVDA": {"title": "Nvidia CEO resigns", "publisher": "Reuters", "at": ""}},
+            "2026-12-01",
+            tmp_path / "h",
+        )
+
+        rows = [{"t": "NVDA", "x": 3.1, "vx": None}]
+        pu._attach_explanations(rows, "2026-12-01", generate=True)
+
+        assert "y" not in rows[0]
+
+    def test_the_model_s_sentence_is_kept_with_no_filing_behind_it(
+        self, tmp_path, monkeypatch
+    ):
+        # The model characterises rather than repeats, so it earns its line even
+        # when a headline is all the evidence there is.
+        monkeypatch.setattr(pu.headline_archive, "ARCHIVE_DIR", tmp_path / "h")
+        monkeypatch.setattr(pu.filing_archive, "ARCHIVE_DIR", tmp_path / "f")
+        monkeypatch.setattr(pu.sentence_archive, "ARCHIVE_DIR", tmp_path / "s")
+        pu.headline_archive.append(
+            {"NVDA": {"title": "Nvidia CEO resigns", "publisher": "Reuters", "at": ""}},
+            "2026-12-01",
+            tmp_path / "h",
+        )
+        monkeypatch.setattr(
+            pu.grounded.grounded_writer,
+            "explain",
+            lambda context: {"text": "Reuters reported a change of chief executive.",
+                             "source": "llm"},
+        )
+
+        rows = [{"t": "NVDA", "x": 3.1, "vx": None}]
+        pu._attach_explanations(rows, "2026-12-01", generate=True)
+
+        assert rows[0]["y"]["src"] == "llm"
+
+    def test_an_ordinary_row_is_left_alone(self, archive):
+        rows = self._rows()
+        pu._attach_explanations(rows, "2026-12-01", generate=True)
+
+        assert "y" not in next(row for row in rows if row["t"] == "KO")
+
+    def test_a_stock_with_nothing_archived_gets_nothing(self, tmp_path, monkeypatch):
+        # Not an empty sentence, and not a sentence with nothing behind it.
+        monkeypatch.setattr(pu.headline_archive, "ARCHIVE_DIR", tmp_path / "h")
+        monkeypatch.setattr(pu.filing_archive, "ARCHIVE_DIR", tmp_path / "f")
+
+        rows = self._rows()
+        pu._attach_explanations(rows, "2026-12-01", generate=True)
+
+        assert all("y" not in row for row in rows)
+
+    def test_no_session_date_means_no_sentences(self, archive):
+        rows = self._rows()
+        pu._attach_explanations(rows, None, generate=True)
+
+        assert all("y" not in row for row in rows)
+
+    def test_a_failure_on_one_row_does_not_cost_the_others(self, archive, monkeypatch):
+        real = pu.grounded.grounded_writer.explain
+
+        def explode_on_nvda(context):
+            if context.ticker == "NVDA":
+                raise RuntimeError("the writer fell over")
+            return real(context)
+
+        monkeypatch.setattr(pu.grounded.grounded_writer, "explain", explode_on_nvda)
+
+        rows = self._rows()
+        pu._attach_explanations(rows, "2026-12-01", generate=True)
+
+        assert "y" not in next(row for row in rows if row["t"] == "NVDA")
+        assert "y" in next(row for row in rows if row["t"] == "AMD")
+
+    def test_an_unindexable_corpus_still_produces_sentences(self, archive, monkeypatch):
+        # The index only powers the precedent search. Losing it costs context,
+        # never the description itself.
+        def boom(*args, **kwargs):
+            raise RuntimeError("cannot index")
+
+        monkeypatch.setattr(pu.search, "build", boom)
+
+        rows = self._rows()
+        pu._attach_explanations(rows, "2026-12-01", generate=True)
+
+        assert "y" in next(row for row in rows if row["t"] == "NVDA")
+
+    def test_the_schema_documents_the_field(self, published):
+        snapshot = published({})[0]
+        assert "y" in snapshot["fields"]
+        assert "never its effect on the price" in snapshot["fields"]["y"]
+
+
+class TestSentencesAreWrittenOnceAndCarriedForward:
+    """
+    The sweep writes; the seven scans that follow read.
+
+    Regenerating hourly would spend eight times the model calls on a corpus that
+    has not changed, and — the model not being deterministic — would reword the
+    same facts on every refresh, which reads as the site changing its mind.
+    """
+
+    @staticmethod
+    def _rows() -> list[dict]:
+        return [
+            {"t": "NVDA", "x": 3.1, "vx": None},
+            {"t": "KO", "x": 0.3, "vx": 1.1},
+        ]
+
+    @pytest.fixture
+    def archive(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(pu.headline_archive, "ARCHIVE_DIR", tmp_path / "headlines")
+        monkeypatch.setattr(pu.filing_archive, "ARCHIVE_DIR", tmp_path / "filings")
+        monkeypatch.setattr(pu.sentence_archive, "ARCHIVE_DIR", tmp_path / "sentences")
+        monkeypatch.setattr(pu.grounded.grounded_writer, "_client", False)
+        pu.headline_archive.append(
+            {"NVDA": {"title": "Nvidia CEO resigns", "publisher": "Reuters", "at": ""}},
+            "2026-12-01",
+            tmp_path / "headlines",
+        )
+        pu.filing_archive.append(
+            {"NVDA": {"items": ["5.02"], "phrase": "a change among its officers",
+                      "text": "Item 5.02. The Board accepted a resignation."}},
+            "2026-12-01",
+            tmp_path / "filings",
+        )
+        return tmp_path
+
+    def test_the_sweep_archives_what_it_wrote(self, archive):
+        rows = self._rows()
+        pu._attach_explanations(rows, "2026-12-01", generate=True)
+
+        stored = pu.sentence_archive.read_day("2026-12-01")
+        assert "Nvidia CEO resigns" in stored["NVDA"]["s"]
+        assert stored["NVDA"]["src"] == "template"
+
+    def test_a_later_scan_reads_rather_than_regenerates(self, archive, monkeypatch):
+        pu._attach_explanations(self._rows(), "2026-12-01", generate=True)
+
+        # Any generation on the hourly path is the bug this prevents.
+        def explode(context):
+            raise AssertionError("regenerated on a non-sweep run")
+
+        monkeypatch.setattr(pu.grounded.grounded_writer, "explain", explode)
+
+        rows = self._rows()
+        pu._attach_explanations(rows, "2026-12-01", generate=False)
+
+        assert "Nvidia CEO resigns" in next(r for r in rows if r["t"] == "NVDA")["y"]["s"]
+
+    def test_the_sentence_survives_into_the_next_session(self, archive):
+        # Written after Tuesday's close, still on the row during Wednesday —
+        # otherwise it appears at 21:43 and is gone by breakfast.
+        pu._attach_explanations(self._rows(), "2026-12-01", generate=True)
+
+        rows = self._rows()
+        pu._attach_explanations(rows, "2026-12-02", generate=False)
+
+        assert "y" in next(r for r in rows if r["t"] == "NVDA")
+
+    def test_a_sentence_is_not_carried_onto_a_row_that_is_no_longer_notable(
+        self, archive
+    ):
+        # A description of a 3x move yesterday, left on a flat row today, reads
+        # as today's.
+        pu._attach_explanations(self._rows(), "2026-12-01", generate=True)
+
+        rows = [{"t": "NVDA", "x": 0.4, "vx": 1.0}]
+        pu._attach_explanations(rows, "2026-12-02", generate=False)
+
+        assert "y" not in rows[0]
+
+    def test_an_empty_archive_carries_nothing(self, archive):
+        rows = self._rows()
+        pu._attach_explanations(rows, "2026-12-01", generate=False)
+
+        assert all("y" not in row for row in rows)
+
+
+class TestTheSentenceSurvivesTheWholePublish:
+    """
+    main() end to end: a populated corpus reaches snapshot.json as a sentence.
+
+    The pieces are tested apart from each other above. This is the one that
+    would have caught the wiring being right and the call never being made.
+    """
+
+    def test_a_notable_row_carries_its_sentence_into_the_file(
+        self, published, tmp_path, monkeypatch
+    ):
+        # The fixture points the archives at tmp_path and runs main(); seed the
+        # corpus at those paths first.
+        monkeypatch.setattr(pu.headline_archive, "ARCHIVE_DIR", tmp_path / "headlines")
+        monkeypatch.setattr(pu.filing_archive, "ARCHIVE_DIR", tmp_path / "filings")
+        pu.headline_archive.append(
+            {"AAPL": {"title": "Apple names a new finance chief", "publisher": "WSJ",
+                      "at": ""}},
+            AS_OF,
+            tmp_path / "headlines",
+        )
+        pu.filing_archive.append(
+            {"AAPL": {"items": ["5.02"], "phrase": "a change among its officers",
+                      "text": "Item 5.02. The registrant appointed a new officer."}},
+            AS_OF,
+            tmp_path / "filings",
+        )
+
+        # 4.0x its own baseline puts AAPL over the attention threshold, which is
+        # what makes it a row worth explaining.
+        snapshot, by_ticker, _ = published({"AAPL": _reading(8.0)}, multiple=4.0)
+
+        assert "Apple names a new finance chief" in by_ticker["AAPL"]["y"]["s"]
+        assert by_ticker["AAPL"]["y"]["src"] == "template"
+        # And the rows that were not notable say nothing.
+        assert "y" not in by_ticker["ZZZ"]
+
+    def test_the_sweep_leaves_the_corpus_behind_for_tomorrow(
+        self, published, tmp_path, monkeypatch
+    ):
+        # The headline archive is the point of the whole exercise: a sweep that
+        # publishes but archives nothing loses that session permanently, because
+        # nobody sells historical headlines after the fact.
+        monkeypatch.setattr(pu.headline_archive, "ARCHIVE_DIR", tmp_path / "headlines")
+
+        reading = dict(_reading(8.0))
+        reading["headline"] = {
+            "title": "Apple names a new finance chief",
+            "publisher": "WSJ",
+            "at": "2026-09-25T20:00:00+00:00",
+        }
+        published({"AAPL": reading})
+
+        assert pu.headline_archive.days(tmp_path / "headlines") == [AS_OF]
+        stored = pu.headline_archive.read_day(AS_OF, tmp_path / "headlines")
+        assert stored["AAPL"]["title"] == "Apple names a new finance chief"
+
+    def test_a_sweep_that_found_no_headlines_archives_no_session(
+        self, published, tmp_path, monkeypatch
+    ):
+        # An empty shard would be indistinguishable later from a day the whole
+        # market went quiet, which has never happened.
+        monkeypatch.setattr(pu.headline_archive, "ARCHIVE_DIR", tmp_path / "headlines")
+
+        published({"AAPL": _reading(8.0)})
+
+        assert pu.headline_archive.days(tmp_path / "headlines") == []

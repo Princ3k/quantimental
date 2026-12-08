@@ -36,12 +36,24 @@ from pathlib import Path
 # Make `app` importable when run from the repository's backend directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from app.services.corpus import (  # noqa: E402
+    filing_archive,
+    grounded,
+    headline_archive,
+    retrieve,
+    search,
+    sentence_archive,
+)
 from app.services.scan import attention_archive, headline_store  # noqa: E402
 from app.services.scan.attention_service import (  # noqa: E402
     SWEEP_COMPLETE_FRACTION,
     measure_attention,
 )
-from app.services.ingestion.filings import filing_fetcher  # noqa: E402
+from app.services.ingestion.filings import (  # noqa: E402
+    edgar_client,
+    filing_fetcher,
+    filing_text,
+)
 from app.services.scan.unusual_service import UNUSUAL_MULTIPLE, scan  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
@@ -122,6 +134,23 @@ def main() -> int:
         except Exception as exc:  # noqa: BLE001
             logger.error("Could not write the headline store: %s", exc)
 
+        # And into the archive, which keeps them. The store above is the hot
+        # path the next seven scans read and is overwritten daily; this is the
+        # record, and it is the only chance to take it — a headline is
+        # unbuyable after the fact, so a session that is not archived tonight
+        # is a session missing from the corpus forever.
+        try:
+            headline_archive.append(
+                {
+                    ticker: reading["headline"]
+                    for ticker, reading in attention.items()
+                    if reading.get("headline")
+                },
+                on=result["as_of"],
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.error("Could not archive the headlines: %s", exc)
+
         # A sweep that measured nothing must not erase what the last one found.
         # measure_attention omits tickers it could not reach rather than zeroing
         # them, so a row with no `v` here means "we failed to look", never "no
@@ -156,6 +185,11 @@ def main() -> int:
 
     if with_filings:
         _attach_filings(snapshot_rows, result["as_of"])
+
+    # Last, because it reads what the two steps above just attached. Written on
+    # the sweep and read back by the seven scans that follow — see
+    # _attach_explanations.
+    _attach_explanations(snapshot_rows, result["as_of"], generate=sweep)
 
     # Read again rather than reusing the figure the guard was given: a sweep
     # that just ran has changed the answer, and publishing the pre-sweep count
@@ -205,6 +239,11 @@ def main() -> int:
                   "published}. Quoted, not summarised, and not evidence of "
                   "anything — it is what was being written, not why the "
                   "stock moved.",
+            "y": "what this company's coverage was about, written from the "
+                 "archived headlines and 8-K text: {s: the sentence, src: "
+                 "llm | template}. Only on rows that moved or were covered "
+                 "unusually. Describes the coverage, never its effect on the "
+                 "price.",
             "f": "the 8-K this company filed for this session, if any: "
                  "{i: item codes, p: what it reported, a: when EDGAR accepted "
                  "it}. A filing on the same day is adjacency, not cause.",
@@ -301,6 +340,187 @@ def _attach_filings(rows: list[dict], as_of: str | None) -> None:
             attached += 1
 
     logger.info("Attached %d filings to the snapshot", attached)
+    _archive_filing_text(filings, as_of)
+
+
+def _archive_filing_text(filings: dict, as_of: str) -> None:
+    """
+    Fetch each filing's document and archive its text.
+
+    One extra request per filing, through the same paced EDGAR client as
+    everything else — the limit is ten a second and a session brings a few dozen
+    8-Ks, so there is no quota to run down here. That is the whole reason this
+    is the corpus worth building: SEC filings are public-domain records with no
+    licensing question and no daily cap, which is true of no news source we have.
+
+    The text never reaches the published snapshot. It is evidence, kept privately
+    and read by the sentence writer; what a reader gets is the sentence and the
+    link that was always there.
+    """
+    if not filings:
+        return
+
+    archived: dict[str, dict] = {}
+    with_text = 0
+
+    try:
+        with edgar_client.new_client() as client:
+            for ticker, filing in filings.items():
+                text = ""
+                if filing.url:
+                    text = filing_text.fetch(filing.url, client=client)
+                    if text:
+                        with_text += 1
+                archived[ticker] = {
+                    "items": filing.items,
+                    "phrase": filing.phrase or "",
+                    "accepted_at": filing.accepted_at,
+                    "url": filing.url or "",
+                    "text": text,
+                }
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Could not read filing documents: %s", exc)
+
+    if not archived:
+        return
+
+    try:
+        filing_archive.append(archived, on=as_of)
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Could not archive the filings: %s", exc)
+        return
+
+    logger.info(
+        "Archived %d filings for %s, %d with extracted text.",
+        len(archived), as_of, with_text,
+    )
+
+
+def _attach_explanations(
+    rows: list[dict], as_of: str | None, generate: bool = False
+) -> None:
+    """
+    Give the notable rows a sentence saying what their coverage was about.
+
+    Written once, on the sweep, and read back by the seven scans that follow.
+    Regenerating hourly would spend eight times the model calls on an unchanged
+    corpus and — because the model is not deterministic — would reword the same
+    facts on every refresh. See sentence_archive.
+
+    Only the notable ones. A sentence per ticker per evening would be 503 model
+    calls for 503 rows of which most say nothing more than "ordinary day, no
+    coverage worth describing" — and the free tier it runs on would not take it.
+    So this is spent where a reader is actually asking the question: a price move
+    worth twice the stock's typical day, or coverage at three times its own
+    baseline. Those are the rows the site already flags.
+
+    Nothing here fetches. Every source is on disk, put there by this sweep or an
+    earlier one, which is what keeps the Marketaux quota out of the publish path
+    entirely.
+
+    Failure is per-row and silent in the output: a stock with no sentence looks
+    like a stock whose coverage we could not characterise, which is the truth.
+    """
+    if not as_of:
+        return
+
+    if not generate:
+        _carry_forward_explanations(rows, as_of)
+        return
+
+    notable = [
+        row
+        for row in rows
+        if (row.get("x") or 0) >= UNUSUAL_MULTIPLE
+        or (row.get("vx") or 0) >= attention_archive.UNUSUAL_ATTENTION_MULTIPLE
+    ]
+    if not notable:
+        logger.info("No notable rows this session, so no sentences to write.")
+        return
+
+    # Built once for the run. Per ticker it would re-read the whole archive 503
+    # times to answer a question that is the same shape every time.
+    try:
+        index = search.build()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Could not index the corpus (%s); no precedents.", exc)
+        index = None
+
+    written = 0
+    templated = 0
+    for row in notable:
+        try:
+            context = retrieve.context_for(row["t"], as_of, index=index)
+            if context.empty:
+                continue
+            result = grounded.grounded_writer.explain(context)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Could not explain %s: %s", row["t"], exc)
+            continue
+
+        if not result.get("text"):
+            continue
+
+        # A template sentence with only a headline behind it says exactly what
+        # `nw` already shows the reader, verbatim, on the line above. Two
+        # renderings of one headline is not a description, so the row keeps the
+        # quote and skips the sentence. With a filing behind it the template
+        # does add something — what the company itself disclosed — and with the
+        # model it is a characterisation rather than a repetition.
+        if result["source"] == "template" and not context.filings:
+            continue
+
+        row["y"] = {"s": result["text"], "src": result["source"]}
+        written += 1
+        if result["source"] == "template":
+            templated += 1
+
+    logger.info(
+        "Wrote %d sentences over %d notable rows (%d from the template).",
+        written, len(notable), templated,
+    )
+
+    if written:
+        try:
+            sentence_archive.append(
+                {row["t"]: row["y"] for row in notable if row.get("y")}, on=as_of
+            )
+        except Exception as exc:  # noqa: BLE001
+            # The sentences are on the rows already and will publish. Losing the
+            # archive costs the next seven scans their carry-forward, not this one
+            # its output.
+            logger.error("Could not archive the sentences: %s", exc)
+
+
+def _carry_forward_explanations(rows: list[dict], as_of: str) -> None:
+    """
+    Put the last sweep's sentences back on the rows.
+
+    The same arrangement as the headline store and for the same reason: without
+    it a sentence would appear at 21:43 and vanish at the next morning's first
+    scan, on a site whose whole claim is that it tells you what the coverage was
+    about.
+
+    A sentence is only carried onto a row that is still notable. One written for
+    a stock that moved 3x yesterday and is flat today is a description of
+    yesterday, and leaving it on the row would read as today's.
+    """
+    day, entries = sentence_archive.latest(as_of)
+    if not entries:
+        return
+
+    carried = 0
+    for row in rows:
+        if (row.get("x") or 0) < UNUSUAL_MULTIPLE and (
+            row.get("vx") or 0
+        ) < attention_archive.UNUSUAL_ATTENTION_MULTIPLE:
+            continue
+        entry = entries.get(row["t"])
+        if entry and entry.get("s"):
+            row["y"] = {"s": entry["s"], "src": entry.get("src") or "template"}
+            carried += 1
+
+    logger.info("Carried %d sentences forward from %s.", carried, day)
 
 
 def _attach_headlines(rows: list[dict]) -> None:

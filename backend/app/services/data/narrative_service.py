@@ -27,6 +27,8 @@ from __future__ import annotations
 import logging
 from typing import Any, Optional
 
+from app.core.descriptive import looks_predictive
+
 logger = logging.getLogger(__name__)
 
 def _model() -> str:
@@ -269,14 +271,14 @@ class NarrativeService:
 
     @staticmethod
     def _looks_predictive(text: str) -> bool:
-        """Reject output that forecasts or advises despite the instructions."""
-        lowered = text.lower()
-        banned = (
-            "will likely", "expect", "should buy", "should sell", "we recommend",
-            "going forward", "poised to", "set to ", "outlook", "forecast",
-            "could push", "may push", "likely to",
-        )
-        return any(phrase in lowered for phrase in banned)
+        """
+        Reject output that forecasts or advises despite the instructions.
+
+        The phrase list moved to `core.descriptive` when the retrieval-grounded
+        generator needed the same test: one copy, so a phrase added after a bad
+        sentence gets past us is added for every generator at once.
+        """
+        return looks_predictive(text)
 
     @staticmethod
     def _facts(desk: dict[str, Any]) -> str:

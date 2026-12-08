@@ -157,6 +157,17 @@ jobs:
         env:
           ATTENTION_ARCHIVE_PATH: ${{ github.workspace }}/data-store/attention-history.json
           HEADLINE_STORE_PATH: ${{ github.workspace }}/data-store/headlines-latest.json
+          # The corpus. Headlines and filing text accumulate here one file per
+          # session; the sentences written from them are archived beside both, so
+          # the sweep writes them once and the seven scans after it read rather
+          # than paying for them again. See backend/app/services/corpus/.
+          HEADLINE_ARCHIVE_DIR: ${{ github.workspace }}/data-store/headlines
+          FILING_ARCHIVE_DIR: ${{ github.workspace }}/data-store/filings
+          SENTENCE_ARCHIVE_DIR: ${{ github.workspace }}/data-store/sentences
+          # Absent, the sentence falls back to a deterministic template built
+          # from the same retrieved evidence. Plainer, never wrong, and the
+          # reason this is not a hard dependency.
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: python scripts/publish_unusual.py ../public/unusual.json --filings
 
       - name: Scan, and measure attention
@@ -166,6 +177,17 @@ jobs:
         env:
           ATTENTION_ARCHIVE_PATH: ${{ github.workspace }}/data-store/attention-history.json
           HEADLINE_STORE_PATH: ${{ github.workspace }}/data-store/headlines-latest.json
+          # The corpus. Headlines and filing text accumulate here one file per
+          # session; the sentences written from them are archived beside both, so
+          # the sweep writes them once and the seven scans after it read rather
+          # than paying for them again. See backend/app/services/corpus/.
+          HEADLINE_ARCHIVE_DIR: ${{ github.workspace }}/data-store/headlines
+          FILING_ARCHIVE_DIR: ${{ github.workspace }}/data-store/filings
+          SENTENCE_ARCHIVE_DIR: ${{ github.workspace }}/data-store/sentences
+          # Absent, the sentence falls back to a deterministic template built
+          # from the same retrieved evidence. Plainer, never wrong, and the
+          # reason this is not a hard dependency.
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: python scripts/publish_unusual.py ../public/unusual.json --attention --filings
 
       # The data store was unreachable — usually an expired token. Scan anyway;
@@ -193,7 +215,7 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "chore: attention readings for $(date -u +%Y-%m-%d)"
+          git commit -m "chore: attention, headlines and filings for $(date -u +%Y-%m-%d)"
           # -u so the very first push creates main and sets its upstream.
           git push -u origin main
 
