@@ -115,9 +115,37 @@ class TestTheGatingIsDecidedInOnePlace:
         text = WORKFLOW.read_text()
         assert "github.event.schedule ==" not in text
 
-    def test_every_sweep_step_branches_on_the_one_variable(self):
+    def test_every_step_that_branches_on_the_sweep_uses_the_one_variable(
+        self, workflow
+    ):
+        # Derived rather than a pinned count, so adding a gated step does not
+        # fail this for the wrong reason.
+        gated = [
+            step
+            for step in workflow["jobs"]["publish"]["steps"]
+            if "IS_SWEEP" in str(step.get("if", ""))
+        ]
+        assert len(gated) >= 5
         text = WORKFLOW.read_text()
-        assert text.count("env.IS_SWEEP") == 5
+        assert text.count("env.IS_SWEEP") == len(gated)
+
+    def test_the_archive_watchdog_runs_on_the_runs_that_are_not_sweeps(
+        self, workflow
+    ):
+        # The subtle half of the design. The sweep's own guards only speak when
+        # a sweep runs, so the step that notices a sweep never ran has to be
+        # gated the other way — on the hourly scans, which are both the runs
+        # that happen after a missed sweep and the likelier ones to land.
+        steps = workflow["jobs"]["publish"]["steps"]
+        watchdog = [s for s in steps if "falling behind" in s.get("name", "")]
+        assert len(watchdog) == 1, [s.get("name") for s in steps]
+        assert "env.IS_SWEEP != 'true'" in watchdog[0]["if"]
+
+    def test_the_watchdog_is_the_last_step(self, workflow):
+        # Publish first, fail afterwards: the product stays up and GitHub
+        # sends the mail it only sends on failure.
+        steps = workflow["jobs"]["publish"]["steps"]
+        assert "falling behind" in steps[-1].get("name", "")
 
     def test_the_list_is_written_once(self):
         # A second copy is the drift this is meant to prevent, so the sweep

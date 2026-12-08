@@ -19,20 +19,27 @@ on:
     # firing once. Odd minutes sit outside that stampede.
     #
     # The post-close sweep is declared four times because off-the-hour was not
-    # enough. Measured over the 16 trading days to 2026-12-08, GitHub started
-    # 28 of 144 expected runs — 19% — and 6 of those 16 days got no post-close
-    # sweep at all. A dropped sweep is not a late number, it is a missing one:
-    # the attention reading cannot be backfilled from anywhere at any price.
+    # enough. Over the 16 trading days to 2026-12-08 GitHub started 28 of 144
+    # expected runs, and the ones it did start arrived at unpredictable times:
+    # the sweep for session 2026-12-07 ran at 07:17 UTC the next morning, 9h35m
+    # after its slot.
     #
-    # Four attempts turn a ~19% chance of a reading into roughly 57%. They are
-    # safe to declare because the second one to land does nothing:
+    # Be precise about what that has cost, because the record is better than
+    # the delivery rate suggests. Of 48 sessions published to 2026-12-08, 46
+    # carry a reading. Two never did: 2026-09-30, which is the Yahoo incident
+    # described further down, and 2026-12-01. So the sweep has mostly been
+    # rescued by GitHub running it hours late rather than dropping it outright.
+    #
+    # That is the fragility worth fixing, not an ongoing haemorrhage. Relying
+    # on a ten-hour-late delivery is luck, 2026-12-01 is what happens when the
+    # luck runs out, and a reading taken ten hours after the close describes a
+    # staler news window than one taken at 21:43 — so the four slots are as
+    # much about getting a *timely* reading as about getting one at all.
+    #
+    # They are safe to declare because the second one to land does nothing:
     # `_already_swept` in publish_unusual.py sees the archive already holds a
     # complete reading for the session and skips. The cost of a backup landing
     # after the primary is a no-op run; the cost of not declaring it is the day.
-    #
-    # The backups are staler than the primary by design — a reading taken at
-    # 23:23 describes a slightly later window than one at 21:43. A slightly
-    # stale reading beats the gap it fills.
     #
     # Changing any of these means changing SWEEP_SCHEDULES in the job's env,
     # which is the single place that decides whether a run is a sweep.
@@ -393,3 +400,18 @@ jobs:
 
           print(f"Sweep measured {measured} of {universe} tickers for {session}.")
           CHECK
+
+      # The two steps above only fire when a sweep actually runs. If the sweep
+      # never starts, neither of them says anything — which is the hole this
+      # closes. `coverage_measured_on` sat four sessions stale in the published
+      # snapshot and nothing noticed; it surfaced because somebody went looking.
+      #
+      # So the hourly runs watch the sweeps. They are the right watchman for
+      # two reasons: they are the runs that happen *after* a missed sweep, and
+      # there are eight slots a day against the sweep's four, so one is likelier
+      # to land. Same discipline as above — this is the last step, so the scan
+      # has already published and GitHub sends the mail it only sends on
+      # failure.
+      - name: Alert if the archive is falling behind
+        if: ${{ env.IS_SWEEP != 'true' }}
+        run: python scripts/check_archive_freshness.py ../public/snapshot.json
