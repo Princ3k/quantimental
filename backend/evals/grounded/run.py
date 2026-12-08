@@ -330,11 +330,18 @@ def report(
 
     # --- the finding -----------------------------------------------------
     gaps = [(result, verdict) for result in results for verdict in result.semantic_gap]
+    sentences = [result for result in results if result.sentence]
     print()
     print("WHAT THE SUBSTRING GUARDS LET THROUGH")
-    if not gaps:
+    if not sentences:
+        # No sentence was produced, so the guards accepted nothing and the
+        # graders rejected nothing. Reporting that as "no gap found" would be a
+        # measurement claim about a run that measured nothing.
+        print("  Unmeasured. No sentence was generated on this run — see the errors")
+        print("  below. This says nothing either way about the gap.")
+    elif not gaps:
         print(
-            "  Nothing. On this run every sentence the guards in "
+            f"  Nothing. All {len(sentences)} sentence(s) the guards in "
             "descriptive.py accepted"
         )
         print(

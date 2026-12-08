@@ -220,3 +220,34 @@ class TestTheRunner:
         assert run.MAX_TOKENS == 120
         assert run.TEMPERATURE == 0.2
         assert grounded.MAX_CHARS == 240
+
+
+class TestTheReportDoesNotOverclaim:
+    def test_a_run_that_generated_nothing_reports_unmeasured(self, capsys):
+        # Found the hard way: with an invalid API key every case errored, and
+        # the report said the guards let nothing through — which reads as a
+        # measurement when nothing was measured.
+        class Boom:
+            def __init__(self):
+                self.chat = self
+
+            @property
+            def completions(self):
+                return self
+
+            def create(self, **kwargs):
+                raise RuntimeError("401 Invalid API Key")
+
+        results = [run.run_case(Boom(), "stub", _judge("pass"), cases()[0])]
+        run.report(results, "stub", "stub", None, None)
+        printed = capsys.readouterr().out
+        assert "Unmeasured" in printed
+        assert "Nothing. All" not in printed
+
+    def test_a_run_with_sentences_and_no_gap_says_so(self, capsys):
+        client = run._StubClient()
+        client._sentence = "Reuters reported the resignation of the chief executive."
+        results = [run.run_case(client, "stub", _judge("pass"), cases()[0])]
+        run.report(results, "stub", "stub", None, None)
+        printed = capsys.readouterr().out
+        assert "Nothing. All 1 sentence(s)" in printed
