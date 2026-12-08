@@ -606,6 +606,22 @@ class TestMarketauxQuotaProtection:
             "entities": [{"symbol": "AAPL", "sentiment_score": 0.2}],
         }
 
+    def test_the_ttl_keeps_a_days_traffic_inside_the_quota(self):
+        # The arithmetic rather than the number: one ticker costs at most
+        # ceil(86400 / TTL) calls a day. At the old thirty minutes that was 48,
+        # so two popular names exhausted the 100-a-day free tier on their own —
+        # which is exactly what kept happening.
+        import math
+
+        free_tier_per_day = 100
+        worst_case_per_ticker = math.ceil(86_400 / fetcher.MARKETAUX_CACHE_TTL)
+
+        assert worst_case_per_ticker <= 4, (
+            "a single ticker can spend more than 4 requests a day; "
+            "that is under 25 distinct tickers before the quota is gone"
+        )
+        assert free_tier_per_day // worst_case_per_ticker >= 25
+
     def test_the_breaker_expires_at_the_reset_not_after_a_fixed_delay(self):
         # A fixed cooldown is wrong in both directions: too short and it
         # resumes hammering a spent quota, too long and it sits out a fresh day.

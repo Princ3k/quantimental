@@ -13,12 +13,19 @@ import type { StockSignal } from '@/lib/types'
  *
  * The page above this renders from the static snapshot, so it is complete and
  * indexable before any script runs. This fills in what the snapshot cannot
- * carry — the chart, the indicator notes, the news — by calling the API once,
- * from the browser.
+ * carry — the chart and the indicator notes — by calling the API once, from
+ * the browser.
  *
  * Splitting it this way is deliberate: crawlers and link previews get the
  * static half and never reach our server, so 503 indexable pages cost nothing
  * in API load.
+ *
+ * At `fast` depth, deliberately. This used to ask for the full pipeline on
+ * every mount, which spent a MarketAux request — from a free tier of 100 a
+ * day — on every visitor to every stock page, whether or not they ever
+ * scrolled as far as the news. Most did not. Sentiment is now a click, which
+ * is what DeepDive below already existed to be: the `available: false` that
+ * `fast` returns is exactly the branch that renders it.
  */
 export function StockDetail({ ticker }: { ticker: string }) {
   const [signal, setSignal] = useState<StockSignal | null>(null)
@@ -36,7 +43,7 @@ export function StockDetail({ ticker }: { ticker: string }) {
 
   useEffect(() => {
     const controller = new AbortController()
-    analyzeStock(ticker, controller.signal)
+    analyzeStock(ticker, 'fast', controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setSignal(result)
       })

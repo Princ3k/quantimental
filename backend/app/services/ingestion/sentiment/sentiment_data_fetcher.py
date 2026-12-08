@@ -113,10 +113,23 @@ YAHOO_CACHE_TTL = 300.0
 # a day and every visitor asking for the same ticker spent one, so a weekend of
 # traffic from a single Discord server exhausted it by Sunday lunchtime.
 #
-# Thirty minutes because these are publisher-scored news articles: the set does
-# not meaningfully change inside half an hour, and at this TTL a hundred clicks
-# across twenty tickers costs twenty calls rather than a hundred.
-MARKETAUX_CACHE_TTL = 1800.0
+# Six hours. Thirty minutes was not enough: a ticker costs ceil(86400/TTL)
+# calls a day in the worst case, so half an hour put the ceiling at 48 calls
+# for a single popular name and the 100-a-day budget was gone by the second
+# one. At six hours it is four, which keeps roughly 25 distinct tickers a day
+# inside the quota — and these are publisher-scored news articles, where the
+# set for one company does not meaningfully turn over inside a morning.
+#
+# This is half the fix. The other half was that the stock page asked for full
+# depth on every mount, so a visitor who never scrolled to the news still spent
+# a request; it now asks for `fast` and fetches sentiment on demand. See the
+# `/analyze` route.
+#
+# What this does not fix: the cache is in-process, so a redeploy empties it and
+# the next visitor to each ticker pays again. Surviving that needs a shared
+# cache, which is a service this does not have room for — the API runs on a
+# single worker on Railway's Hobby plan with no database attached.
+MARKETAUX_CACHE_TTL = 21600.0
 
 # A 402 means the day's quota is gone. Nothing is gained by asking again, and
 # continuing to hammer an endpoint that can only refuse is how a key gets

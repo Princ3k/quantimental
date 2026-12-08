@@ -221,6 +221,58 @@ class TestAnalyze:
         assert 0 <= recommendation["confidence"] <= 95
 
 
+class TestAnalyzeDepth:
+    """
+    The depth parameter on `/analyze`.
+
+    It exists because the stock page called this on every mount and the only
+    option was the full pipeline, which spends a MarketAux request from a free
+    tier of 100 a day — on every visitor to every stock page, most of whom
+    never scroll as far as the news.
+    """
+
+    def test_the_default_is_still_the_full_pipeline(self, client):
+        # The parameter is additive. Anything already calling this endpoint
+        # keeps the behaviour it was written against.
+        plain = client.post("/api/v1/signals/analyze", json={"ticker": "AAPL"})
+        explicit = client.post(
+            "/api/v1/signals/analyze?depth=full", json={"ticker": "AAPL"}
+        )
+        assert plain.status_code == explicit.status_code == 200
+        assert (
+            plain.json()["signal"]["sentiment_analysis"]["reason"]
+            == explicit.json()["signal"]["sentiment_analysis"]["reason"]
+        )
+
+    def test_fast_skips_sentiment_entirely(self, client):
+        response = client.post(
+            "/api/v1/signals/analyze?depth=fast", json={"ticker": "AAPL"}
+        )
+        assert response.status_code == 200
+
+        sentiment = response.json()["signal"]["sentiment_analysis"]
+        assert sentiment["available"] is False
+        # The reason the page keys off to show the "Add news & social
+        # sentiment" control rather than an error.
+        assert "detailed single-stock analysis" in sentiment["reason"]
+
+    def test_fast_still_returns_prices_and_technicals(self, client):
+        # The point of the change is that the page loses nothing it renders
+        # above the fold.
+        signal = client.post(
+            "/api/v1/signals/analyze?depth=fast", json={"ticker": "AAPL"}
+        ).json()["signal"]
+
+        assert signal["price"] > 0
+        assert signal["technical_analysis"]["notes"]
+
+    def test_an_unknown_depth_is_rejected(self, client):
+        response = client.post(
+            "/api/v1/signals/analyze?depth=deep", json={"ticker": "AAPL"}
+        )
+        assert response.status_code == 422
+
+
 class TestBatch:
     def test_analyzes_several_tickers(self, client):
         response = client.post(

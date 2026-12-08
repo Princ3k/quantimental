@@ -34,17 +34,30 @@ router = APIRouter()
 
 
 @router.post("/analyze", response_model=AnalyzeResponse)
-async def analyze_stock(request: AnalyzeRequest) -> AnalyzeResponse:
+async def analyze_stock(
+    request: AnalyzeRequest,
+    depth: Literal["fast", "full"] = Query(
+        DEPTH_FULL,
+        description="'fast' skips sentiment for speed; 'full' runs the whole pipeline.",
+    ),
+) -> AnalyzeResponse:
     """
-    Full analysis of a single stock: technicals plus ML sentiment.
+    Analysis of a single stock: technicals, and at `full` depth ML sentiment.
 
-    This is the deep path — it queries Reddit, news and Twitter, so expect it
-    to take a few seconds. Use `/batch` for dashboards.
+    `full` is the default and the deep path — it queries Reddit, news and
+    Twitter, so expect it to take a few seconds. Use `/batch` for dashboards.
+
+    The parameter exists because the default was the only option, and the
+    stock page called it on every mount. MarketAux's free tier is 100 requests
+    a day; a page view is not worth one, and most visitors never scroll to the
+    sentiment. The page now asks for `fast` and fetches the rest when somebody
+    asks for it. The default stays `full` so that nothing already calling this
+    endpoint changes behaviour.
     """
     started = time.perf_counter()
 
     try:
-        signal = await live_signal_service.generate(request.ticker, depth=DEPTH_FULL)
+        signal = await live_signal_service.generate(request.ticker, depth=depth)
     except Exception as exc:
         logger.error("Analysis failed for %s: %s", request.ticker, exc, exc_info=True)
         raise HTTPException(

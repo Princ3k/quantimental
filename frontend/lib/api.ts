@@ -143,13 +143,26 @@ function extractMessage(body: unknown, status: number): string {
   return 'Something went wrong. Please try again.'
 }
 
-/** Analyze one stock in depth, including news and social sentiment. Slow. */
-export async function analyzeStock(ticker: string, signal?: AbortSignal): Promise<StockSignal> {
-  const response = await request<AnalyzeResponse>('/api/v1/signals/analyze', {
-    method: 'POST',
-    body: JSON.stringify({ ticker }),
-    signal,
-  })
+/**
+ * Analyze one stock.
+ *
+ * `full` includes news and social sentiment and is slow — several seconds, and
+ * a MarketAux request against a 100-a-day budget. `fast` is prices and
+ * technicals only. Argument order matches `analyzeBatch`.
+ */
+export async function analyzeStock(
+  ticker: string,
+  depth: 'fast' | 'full' = 'full',
+  signal?: AbortSignal,
+): Promise<StockSignal> {
+  const response = await request<AnalyzeResponse>(
+    `/api/v1/signals/analyze?depth=${depth}`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ ticker }),
+      signal,
+    },
+  )
 
   if (!response.signal) {
     throw new ApiError(response.error ?? 'No data available for this stock.', 404)
@@ -183,7 +196,7 @@ export async function analyzeBatch(
  * thesis — never runs unless something calls this.
  */
 export async function analyzeDeep(ticker: string, signal?: AbortSignal): Promise<StockSignal> {
-  return analyzeStock(ticker, signal)
+  return analyzeStock(ticker, 'full', signal)
 }
 
 /** Search for tickers. An empty query returns curated suggestions. */
