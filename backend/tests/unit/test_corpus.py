@@ -638,3 +638,114 @@ class _FakeGroq:
             choices = [Choice()]
 
         return Completion()
+
+
+class TestChoosingAHeadlineThatIsAboutTheCompany:
+    """
+    Yahoo's feed is queried by ticker and answers loosely.
+
+    On 2026-12-08 the live site showed Usana's news on the Hershey page, Barnes
+    & Noble's on FactSet and Oil-Dri's on Darden, because the newest article was
+    taken on trust. The sentence writer then described them — faithfully, and
+    about the wrong company. These titles are the real ones.
+    """
+
+    def headlines(self):
+        from app.services.scan import attention_service
+
+        return attention_service
+
+    def test_the_real_mismatches_are_recognised_as_other_companies(self):
+        from app.services.scan.attention_service import _names_the_company
+
+        for ticker, name, title in (
+            ("HSY", "Hershey Company (The)",
+             "Why Usana Health Services Stock Zoomed Almost 14% Higher Today"),
+            ("FDS", "FactSet",
+             "Barnes & Noble Fiscal Q2 Earnings, Revenue Rise; Ups Dividend"),
+            ("DRI", "Darden Restaurants",
+             "Oil-Dri: 3 Key Takeaways for Long-Term Investors"),
+            ("INTU", "Intuit",
+             "Michael Burry Follows Through On His Plan To Short PANW, CRWD "
+             "Amid Cybersecurity Rally, While Going Long On Retail Plays"),
+            ("KEYS", "Keysight Technologies",
+             "Can Your AI Agents Reach Secrets, API Keys or PHI? HYCU aiR "
+             "Intelligence Now Shows You"),
+        ):
+            assert not _names_the_company(title, ticker, name), ticker
+
+    def test_a_headline_about_the_company_is_recognised(self):
+        from app.services.scan.attention_service import _names_the_company
+
+        for ticker, name, title in (
+            ("VRT", "Vertiv",
+             "Vertiv Stocks Drop 8.76% as JPMorgan Trims Target to $233"),
+            # A tagged ticker, which is how most roundups name a company.
+            ("CAT", "Caterpillar Inc.",
+             "Caterpillar (CAT) Ranked Amongst the Worst Picks Within Dow Jones"),
+            # Short names: the 4-character floor dropped these, so Aon went
+            # unmatched against its own headline.
+            ("AON", "Aon plc",
+             "Can Rising Healthcare Costs Fuel Aon's Health Solutions Growth?"),
+            ("MMM", "3M",
+             "3M, Amazon Web Services Collaborate to Accelerate AI Transformation"),
+        ):
+            assert _names_the_company(title, ticker, name), ticker
+
+    def test_a_lowercased_ticker_that_is_an_english_word_does_not_match(self):
+        # KEY, ALL, ON, NOW and IT are ordinary English. Matching them
+        # case-insensitively would mark almost every headline as relevant and
+        # quietly restore the bug.
+        from app.services.scan.attention_service import _names_the_company
+
+        assert not _names_the_company(
+            "ChargePoint: 3 Key Takeaways for Long-Term Investors", "KEY", "KeyCorp"
+        )
+        assert not _names_the_company(
+            "Stock Crashes to All-Time Low", "ALL", "Allstate"
+        )
+
+    def test_it_prefers_a_naming_headline_over_a_newer_one(self):
+        from datetime import datetime, timezone
+
+        from app.services.scan.attention_service import _pick_headline
+
+        entries = [
+            {"title": "Why Usana Health Services Stock Zoomed Almost 14% Higher",
+             "publisher": "Motley Fool",
+             "at": datetime(2026, 12, 9, 1, 25, tzinfo=timezone.utc)},
+            {"title": "Hershey lifts its dividend as protein bar deal closes",
+             "publisher": "Reuters",
+             "at": datetime(2026, 12, 8, 14, 0, tzinfo=timezone.utc)},
+        ]
+        chosen = _pick_headline(entries, "HSY", "Hershey Company (The)")
+        assert "Hershey" in chosen["title"]
+        assert chosen["publisher"] == "Reuters"
+
+    def test_it_keeps_the_newest_when_nothing_names_the_company(self):
+        # The residual hole, stated as behaviour rather than left implicit. A
+        # generic title is real coverage and dropping it would cost the row its
+        # quote for no gain — but the wrong one can still be shown.
+        from datetime import datetime, timezone
+
+        from app.services.scan.attention_service import _pick_headline
+
+        entries = [
+            {"title": "Chip stocks rally as orders accelerate",
+             "publisher": "Reuters",
+             "at": datetime(2026, 12, 9, 1, 0, tzinfo=timezone.utc)},
+            {"title": "S&P 500 is little changed this week",
+             "publisher": "WSJ",
+             "at": datetime(2026, 12, 8, 1, 0, tzinfo=timezone.utc)},
+        ]
+        chosen = _pick_headline(entries, "NVDA", "Nvidia")
+        assert chosen["title"].startswith("Chip stocks rally")
+
+    def test_a_feed_with_no_titles_yields_no_headline(self):
+        from datetime import datetime, timezone
+
+        from app.services.scan.attention_service import _pick_headline
+
+        entries = [{"title": "", "publisher": "x",
+                    "at": datetime(2026, 12, 9, tzinfo=timezone.utc)}]
+        assert _pick_headline(entries, "NVDA", "Nvidia") is None

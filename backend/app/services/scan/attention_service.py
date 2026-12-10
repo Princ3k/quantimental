@@ -35,6 +35,7 @@ comparable across stocks.
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -46,6 +47,9 @@ logger = logging.getLogger(__name__)
 # Yahoo's page size. Stated as a constant because every derived figure here
 # depends on knowing the count is capped rather than complete.
 ARTICLES_RETURNED = 10
+
+# Filled on first use by _company_names().
+_NAMES: Optional[dict[str, str]] = None
 
 # Pacing, learned the hard way. Eight workers with no spacing pushed ~30
 # requests a second and Yahoo cut us off with YFRateLimitError after about 315
@@ -233,7 +237,141 @@ def _article_times(articles: list[dict[str, Any]]) -> list[datetime]:
     return [entry["at"] for entry in _article_entries(articles)]
 
 
-def measure_one(ticker: str, pacer: Optional[_Pacer] = None) -> Optional[dict[str, Any]]:
+def _company_names() -> dict[str, str]:
+    """
+    Ticker to display name, read once from the baked-in universe.
+
+    Imported lazily and wrapped in a cache: the headline check needs a name for
+    every ticker, and re-reading a 522-entry file 503 times would be the
+    silliest cost in the sweep. A universe that cannot be read is not a reason
+    to fail — it degrades to matching on the ticker alone.
+    """
+    global _NAMES
+    if _NAMES is None:
+        try:
+            from app.services.scan.unusual_service import load_universe
+
+            _NAMES = {
+                entry["ticker"]: entry.get("name") or ""
+                for entry in load_universe()
+            }
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Could not read the universe for names: %s", exc)
+            _NAMES = {}
+    return _NAMES
+
+
+def _company_name(ticker: str) -> str:
+    return _company_names().get(ticker, "")
+
+
+
+# Corporate furniture, stripped before a company name is matched against a
+# headline. "Hershey Company (The)" has to match a title saying "Hershey".
+_NAME_FURNITURE = {
+    "inc", "inc.", "corp", "corp.", "corporation", "company", "co", "co.",
+    "the", "ltd", "ltd.", "plc", "holdings", "holding", "group", "class",
+    "incorporated", "limited", "&", "and", "sa", "nv", "ag",
+}
+
+
+def _name_tokens(name: str) -> list[str]:
+    """
+    The parts of a company name worth looking for in a headline.
+
+    Short tokens are dropped along with the furniture: a three-letter fragment
+    matches too much to be evidence of anything.
+    """
+    cleaned = re.sub(r"[()\[\].,]", " ", (name or "").lower())
+    words = [token for token in cleaned.split() if token not in _NAME_FURNITURE]
+    tokens = [token for token in words if len(token) >= 4]
+    if tokens:
+        return tokens
+
+    # Nothing long enough survived, which means the whole distinctive name is
+    # short: "Aon plc", "3M". Dropping those left the Aon row matching nothing
+    # while its own headline said "Aon's Health Solutions", and 3M unmatched
+    # against a title beginning "3M, Amazon Web Services Collaborate". A short
+    # token is weak evidence in general and decisive when it is the entire
+    # name, so the floor drops rather than the company going unmatched.
+    return [token for token in words if len(token) >= 2]
+
+
+def _names_the_company(title: str, ticker: str, name: str) -> bool:
+    """
+    True when a headline actually names the company it was returned for.
+
+    Yahoo's feed is queried by ticker and answers loosely. On 2026-12-08 it
+    handed back "Why Usana Health Services Stock Zoomed Almost 14% Higher
+    Today" for HSY, "Barnes & Noble Fiscal Q2 Earnings, Revenue Rise" for FDS
+    and an Oil-Dri piece for DRI. The newest article was taken on trust, so a
+    Hershey reader was shown Usana's news and the sentence writer dutifully
+    described it — faithful to the material it was handed, and about the wrong
+    company.
+
+    Deliberately generous. A match keeps the headline, which is exactly what
+    happens today, so a false positive changes nothing and a false negative
+    costs a row its headline. Erring toward keeping is therefore the safe
+    direction, and it is why a bare uppercase ticker counts and why only one
+    name token has to land.
+    """
+    if not title:
+        return False
+
+    # A ticker in a title is nearly always a deliberate "(HSY)" style tag.
+    # Required uppercase and whole-word: lowercased, tickers like ON, IT, ALL
+    # and KEY are ordinary English.
+    if len(ticker) >= 2 and re.search(rf"\b{re.escape(ticker)}\b", title):
+        return True
+
+    lowered = title.lower()
+    return any(
+        re.search(rf"\b{re.escape(token)}", lowered)
+        for token in _name_tokens(name)
+    )
+
+
+def _pick_headline(
+    entries: list[dict[str, Any]], ticker: str, name: str
+) -> Optional[dict[str, Any]]:
+    """
+    The newest headline that names the company, else the newest there is.
+
+    Entries arrive newest first. Preferring a naming headline over a newer
+    non-naming one is the whole fix; falling back rather than returning nothing
+    is deliberate, because a generic title ("Chip stocks rally on orders") is
+    real coverage and dropping it would cost the row its quote for no gain.
+    That fallback is also the residual hole: when none of the ten articles names
+    the company, the wrong one is still shown and nothing downstream can tell.
+    """
+    titled = [entry for entry in entries if entry["title"]]
+    if not titled:
+        return None
+
+    chosen = next(
+        (
+            entry
+            for entry in titled
+            if _names_the_company(entry["title"], ticker, name)
+        ),
+        None,
+    )
+    if chosen is None:
+        logger.debug(
+            "No headline for %s names the company; keeping the newest.", ticker
+        )
+        chosen = titled[0]
+
+    return {
+        "title": chosen["title"],
+        "publisher": chosen["publisher"],
+        "at": chosen["at"].isoformat(),
+    }
+
+
+def measure_one(
+    ticker: str, pacer: Optional[_Pacer] = None, name: str = ""
+) -> Optional[dict[str, Any]]:
     """
     Measure one ticker's news velocity.
 
@@ -292,18 +430,7 @@ def measure_one(ticker: str, pacer: Optional[_Pacer] = None) -> Optional[dict[st
         # Quoted, attributed, and never summarised here. Compressing a headline
         # is how a scandal becomes "news about the CEO", and this file is read
         # by people deciding whether to care.
-        "headline": next(
-            (
-                {
-                    "title": entry["title"],
-                    "publisher": entry["publisher"],
-                    "at": entry["at"].isoformat(),
-                }
-                for entry in entries
-                if entry["title"]
-            ),
-            None,
-        ),
+        "headline": _pick_headline(entries, ticker, name or _company_name(ticker)),
     }
 
 
@@ -325,7 +452,10 @@ def measure_attention(
     started = time.monotonic()
 
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-        results = list(pool.map(lambda t: measure_one(t, pacer), ordered))
+        names = _company_names()
+        results = list(
+            pool.map(lambda t: measure_one(t, pacer, names.get(t, "")), ordered)
+        )
 
     measured = {
         ticker: result
