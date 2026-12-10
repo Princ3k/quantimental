@@ -149,62 +149,78 @@ in 2024. For a user-facing app that cold start is the whole first impression.
 
 ## Keeping the scans running
 
-GitHub Actions `schedule` has never fired for this repository. The workflows
-are active, the cron parses, the repository is public and is not a fork, and
-GitHub Actions reports operational — but across two cron configurations, and a
-schedule that sat unchanged for thirty-five hours, not one scheduled run
-started. Push and `workflow_dispatch` work every time.
+GitHub Actions `schedule` runs them. It is unreliable but it does work, which
+is not what this section used to say.
 
-That difference is the whole story. Push and dispatch are events somebody
-sends; `schedule` is a queue GitHub sweeps best-effort, and their documentation
-says a run it cannot start in time is dropped rather than deferred.
+**The correction.** This previously claimed `schedule` had never fired for
+this repository, and three Railway cron services were built to dispatch the
+workflows instead. The claim was wrong, and so was the inference drawn from
+it. Walking every version of `public/snapshot.json` and reading the
+`coverage_measured_on` each one carried: **48 trading sessions published, 46
+of them with an attention reading.** The two without are `2026-09-30`, when
+Yahoo returned empty, and `2026-12-01`. Scheduled runs had been delivering all
+along.
 
-So the scans are triggered from Railway instead.
+What GitHub's documentation says it does with a run it cannot start in time —
+drop it — is also not what was observed. Run `48009426386` started at
+07:17:59 UTC on 8 December and swept the session of the 7th: the `43 21` cron
+arrived **9h35m late** rather than not at all. Late delivery looks exactly
+like a miss if you judge it by the hour a run started, which is how the
+original claim was reached.
 
-Three Railway cron services, all pointed at this repository, all with:
+**So the post-close sweep is given four chances instead of one**, and
+`unusual-scan.yml` holds the schedule:
 
-```
-Root directory      backend
-Config-as-code path railway-trigger.json
-Healthcheck path    (empty)
-```
+| Cron (UTC) | What it does |
+| --- | --- |
+| `13 14-21 * * 1-5` | hourly: publishes prices, leaves the archive alone |
+| `43 21 * * 1-5` | post-close sweep — the first chance at the archive |
+| `17 22 * * 1-5` | backup sweep |
+| `51 22 * * 1-5` | backup sweep |
+| `23 23 * * 1-5` | last chance before the day is gone |
 
-**`railway-trigger.json` is not optional.** A service rooted at `backend/`
-picks up `railway.json` by default, and that file is the API's: it would start
-uvicorn instead of the trigger, fail a healthcheck a cron job cannot answer
-because it serves nothing, and retry ten times on failure. Config-as-code beats
-the dashboard, so setting a start command would not save you. The trigger
-config sets no start command at all — so the dashboard's applies — no
-healthcheck, and a restart policy of `NEVER`, which is what a job that exits on
-purpose wants.
+Duplicate sweeps are safe: `_already_swept()` makes every slot after the
+first a no-op, and `concurrency: cancel-in-progress: false` queues rather than
+cancels. Whichever slot GitHub honours first does the work.
 
-It also pins no builder, deliberately. `railway.json` pins `NIXPACKS`, which is
-what the API was created with and still builds fine, but Railway's default for
-new services has moved on to Railpack. Either resolves a Python project from
-`requirements.txt`, so there is nothing to gain by naming one and something to
-lose by naming the one that gets retired first.
-
-| Service | Start command | Cron (UTC) |
-| --- | --- | --- |
-| `trigger-scan` | `python scripts/trigger_workflow.py unusual-scan.yml` | `13 14-21 * * 1-5` |
-| `trigger-desk` | `python scripts/trigger_workflow.py signal-desk.yml` | `7,37 13-21 * * 1-5` |
-| `trigger-close` | `python scripts/trigger_workflow.py unusual-scan.yml --sweep-attention` | `43 21 * * 1-5` |
-
-`--sweep-attention` is the difference that matters. The sweep paces itself
-around Yahoo's limiter, takes about nine minutes, and the archive keeps one
-reading per trading day — so it belongs on the post-close run and nowhere else.
-Without the flag the hourly runs publish prices and leave the archive alone.
-
-All three need `GITHUB_DISPATCH_TOKEN` — a fine-grained PAT scoped to
-**Actions: write on `Princ3k/quantimental`** and nothing else. Do not put it on
-the API service: nothing there dispatches anything, and a repository-write
-token has no business in a public-facing process.
-
-`trigger-close` is the one to watch. It is the only run that writes to the
+The sweep is the one that matters. It is the only run that writes to the
 attention archive, and that reading cannot be backfilled from anywhere at any
-price — a day missed is gone.
+price — a day missed is gone. So a watchdog runs on the *non*-sweep runs,
+where the existing guards were silent by construction: both of those are
+gated on the run being a sweep, so neither can speak when a sweep never
+starts. `scripts/check_archive_freshness.py` warns at a one-weekday gap (a
+market holiday looks the same) and fails the run at two, which is what makes
+GitHub send mail.
 
-The cron blocks in `.github/workflows/*.yml` are left in place. They cost
-nothing while dormant, and if GitHub ever starts honouring them the trigger
-script skips any dispatch that would land on a run already in flight.
+### The Railway trigger services are superseded
+
+Three Railway cron services — `trigger-scan`, `trigger-desk`, `trigger-close`
+— used to dispatch the workflows. **They can be deleted.** Two reasons, and
+either is sufficient:
+
+- They have dispatched nothing since **2026-11-16**. Every
+  `workflow_dispatch` after that date was run by hand. Their
+  `GITHUB_DISPATCH_TOKEN` was a fine-grained PAT, and every PAT on the account
+  was revoked during the credential purge, so the services have been failing
+  silently for over three weeks.
+- The staggered crons above now cover what they covered, with the watchdog to
+  say so when they do not.
+
+Deleting them is a dashboard action: Railway → the project → each service →
+Settings → Delete. Nothing in this repository references them except
+`backend/railway-trigger.json` and `backend/scripts/trigger_workflow.py`,
+which are harmless to leave and are what you would need if the schedule ever
+has to be driven externally again.
+
+If you do rebuild them, the trap that cost the most time is worth keeping:
+**`railway-trigger.json` is not optional.** A service rooted at `backend/`
+picks up `railway.json` by default, and that file is the API's — it would start
+uvicorn instead of the trigger, fail a healthcheck a cron job cannot answer
+because it serves nothing, and retry ten times. Config-as-code beats the
+dashboard, so setting a start command in the UI would not save you. The
+trigger config sets no start command, no healthcheck, and a restart policy of
+`NEVER`, which is what a job that exits on purpose wants. It pins no builder
+deliberately: `railway.json` pins `NIXPACKS`, but Railway's default for new
+services has moved to Railpack, and either resolves a Python project from
+`requirements.txt`.
 
