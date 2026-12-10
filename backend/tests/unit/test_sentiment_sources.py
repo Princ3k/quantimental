@@ -439,9 +439,10 @@ class TestYahooNews:
         assert "Sirius XM announces a deal" not in titles
         assert len(kept) == 3
 
-    def test_keeps_everything_when_direct_coverage_is_thin(self):
+    def test_keeps_everything_when_nothing_names_the_company(self):
         # A thinly covered listing should not end up with zero news just
-        # because headlines name the company differently.
+        # because headlines name the company differently. This is the last
+        # resort, though — any match at all now wins instead.
         articles = [_make_article("Sector rallies"), _make_article("Rates fall")]
         assert _filter_relevant(articles, "AAPL", "Apple Inc.") == articles
 
@@ -555,8 +556,8 @@ class TestUnscoredArticles:
         assert result["score"] == 50
 
 
-def _make_article(title: str) -> dict:
-    return {"title": title, "description": "", "source": "yahoo_finance"}
+def _make_article(title: str, description: str = "") -> dict:
+    return {"title": title, "description": description, "source": "yahoo_finance"}
 
 
 def _patch_httpx(monkeypatch, handler) -> None:
@@ -748,3 +749,136 @@ class TestDiscussionsLinkBack:
 
     def test_no_posts_is_an_empty_list_not_an_error(self):
         assert self._service()._discussions([]) == []
+
+
+class TestTheSentimentFeedIsFilteredProperly:
+    """
+    The rule that decides which Yahoo articles get scored.
+
+    The version this replaces lowercased both sides and asked for a substring,
+    which is wrong in three directions at once, and only tightened once three
+    or more articles matched — so the feeds that needed filtering most, where
+    almost nothing was on topic, were the ones it let through whole.
+    """
+
+    def test_a_ticker_that_is_also_a_word_does_not_match_the_word(self):
+        # Allstate's live row carried this. Lowercased substring matching sees
+        # "all" inside "All-Christian" and calls it coverage of ALL.
+        articles = [
+            _make_article("The West Bank's Last All-Christian Town Fears for Its Future"),
+            _make_article("Allstate raises its dividend"),
+        ]
+
+        kept = _filter_relevant(articles, "ALL", "Allstate Corporation")
+
+        assert [a["title"] for a in kept] == ["Allstate raises its dividend"]
+
+    def test_a_two_letter_ticker_does_not_match_everything(self):
+        # IT is Gartner. As a lowercased substring it appears in "its",
+        # "with", "limit" — practically every headline ever written.
+        articles = [
+            _make_article("With its margins under pressure, retail limits hiring"),
+            _make_article("Gartner lifts full-year guidance"),
+        ]
+
+        kept = _filter_relevant(articles, "IT", "Gartner Inc.")
+
+        assert [a["title"] for a in kept] == ["Gartner lifts full-year guidance"]
+
+    def test_a_generic_first_word_is_not_enough(self):
+        # The old rule took the first word of the company name and accepted
+        # any article containing it, so every story saying "universal" or
+        # "american" scored as UHS or AIG.
+        articles = [
+            _make_article("Universal Music signs a streaming deal"),
+            _make_article("Universal Health Services beats on revenue"),
+        ]
+
+        kept = _filter_relevant(articles, "UHS", "Universal Health Services Inc.")
+
+        assert [a["title"] for a in kept] == [
+            "Universal Health Services beats on revenue"
+        ]
+
+    def test_two_relevant_articles_beat_nine_mixed_ones(self):
+        # The measured AAPL feed: nine titled stories, two naming Apple. Under
+        # the old threshold of three, two matches meant all nine were scored —
+        # seven of them about other companies.
+        articles = [
+            _make_article("Why Is Apple Inc. (AAPL) Attracting Billionaire Investors"),
+            _make_article("Apple suppliers lift guidance"),
+        ] + [
+            _make_article(f"Why Did Bitcoin Fall Harder Than Ethereum, part {i}")
+            for i in range(7)
+        ]
+
+        kept = _filter_relevant(articles, "AAPL", "Apple Inc.")
+
+        assert len(kept) == 2
+        assert all("Apple" in a["title"] for a in kept)
+
+    def test_one_relevant_article_is_enough_to_drop_the_rest(self):
+        articles = [
+            _make_article("Copart posts quarterly results"),
+            _make_article("Tesla's driver assistance draws scrutiny"),
+            _make_article("An ETF's price-to-earnings ratio, explained"),
+        ]
+
+        kept = _filter_relevant(articles, "CPRT", "Copart Inc.")
+
+        assert [a["title"] for a in kept] == ["Copart posts quarterly results"]
+
+    def test_the_summary_counts_not_just_the_headline(self):
+        # This path scores the text it keeps, so a company named in the
+        # summary is being written about. The attention sweep is stricter
+        # because it picks a headline to display.
+        articles = [
+            _make_article(
+                "Three retailers to watch this quarter",
+                description="Lululemon Athletica led the group on margins.",
+            ),
+            _make_article("Unrelated market wrap", description="Rates fell."),
+        ]
+
+        kept = _filter_relevant(articles, "LULU", "Lululemon Athletica Inc.")
+
+        assert [a["title"] for a in kept] == ["Three retailers to watch this quarter"]
+
+    def test_the_fallback_is_logged_rather_than_passing_silently(self, caplog):
+        articles = [_make_article("Sector rallies"), _make_article("Rates fall")]
+
+        with caplog.at_level("INFO"):
+            kept = _filter_relevant(articles, "AAPL", "Apple Inc.")
+
+        assert kept == articles
+        assert any("no article names AAPL" in r.getMessage() for r in caplog.records)
+
+    def test_an_empty_feed_stays_empty(self):
+        assert _filter_relevant([], "AAPL", "Apple Inc.") == []
+
+
+class TestBothPathsShareOneRule:
+    """
+    The attention sweep and the sentiment fetcher had separate matchers, which
+    is how one of them came to be three kinds of wrong. There is one now, and
+    this is what stops a second from growing back.
+    """
+
+    def test_the_sweep_and_the_fetcher_import_the_same_function(self):
+        from app.core.company_names import names_company as canonical
+        from app.services.ingestion.sentiment import sentiment_data_fetcher
+        from app.services.scan import attention_service
+
+        assert sentiment_data_fetcher.names_company is canonical
+        assert attention_service.names_company is canonical
+
+    def test_neither_module_defines_a_matcher_of_its_own(self):
+        import inspect
+
+        from app.services.ingestion.sentiment import sentiment_data_fetcher
+        from app.services.scan import attention_service
+
+        for module in (sentiment_data_fetcher, attention_service):
+            source = inspect.getsource(module)
+            assert "def names_company" not in source, module.__name__
+            assert "def _name_patterns" not in source, module.__name__

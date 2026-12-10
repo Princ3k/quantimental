@@ -492,3 +492,225 @@ class TestGenericIndustryWordsAreNotEvidence:
         # The common case, and it must not have been made stricter: most
         # company names contain one word that belongs to nobody else.
         assert names_company("Copart posts quarterly results", "CPRT", "Copart") is True
+
+
+class TestCompaniesWithNoDistinctiveWord:
+    """
+    Names where every word is either too short to be distinctive on its own or
+    names an industry. Measured against the 514 published headlines: the rule
+    without this was dropping real coverage of Ford, Ares and Ulta, which on
+    the attention path means the row loses its headline for no reason.
+    """
+
+    def test_a_short_leading_word_is_kept_when_nothing_else_qualifies(self):
+        # "Ford Motor Company" is a four-letter name plus an industry word, so
+        # the only pattern left was the phrase "Ford Motor" — which this real
+        # headline does not contain. The ticker F matches nothing.
+        assert names_company(
+            "Ford CEO admitted quality isn't fixed, and recall count agrees",
+            "F", "Ford Motor Company",
+        ) is True
+
+    def test_the_same_for_ares_and_ulta(self):
+        assert names_company(
+            "Daniel Loeb Increases Ares Bet as Firm Maintains Strong Fundraising Outlook",
+            "ARES", "Ares Management",
+        ) is True
+        assert names_company(
+            "Ulta bets big on $700 billion trend with help from Costco favorite",
+            "ULTA", "Ulta Beauty",
+        ) is True
+
+    def test_three_letters_is_too_short_to_fall_back_on(self):
+        # Where the line is, and why it is there. "Gen Digital" has no word
+        # longer than "gen" that is not generic, and at three characters the
+        # fallback starts matching by accident — this was live.
+        assert names_company(
+            'TaiwanPlus and Fuji TV Explore the Future of Tradition in New '
+            'Documentary "Next Gen Masters"',
+            "GEN", "Gen Digital",
+        ) is False
+
+    def test_the_fallback_does_not_fire_when_a_distinctive_word_exists(self):
+        # "Erie Indemnity" has "indemnity", so "erie" is never matched on its
+        # own and a coffee shop's new Erie location stays out.
+        assert names_company(
+            "Black Rock Coffee Bar Grows in the Denver Metro Area with New Erie Location",
+            "ERIE", "Erie Indemnity",
+        ) is False
+
+    def test_a_one_word_name_is_kept_at_any_length(self):
+        # A single-word company has nothing else to offer, so the floor does
+        # not apply to it.
+        assert names_company("3M Company lifts guidance", "MMM", "3M") is True
+        assert names_company("Gap raises its outlook", "GPS", "Gap Inc.") is True
+
+    def test_the_newly_generic_words_are_not_evidence_on_their_own(self):
+        assert names_company(
+            "Private equity management fees under scrutiny", "ARES", "Ares Management"
+        ) is False
+        assert names_company(
+            "Motor insurance premiums climb again", "F", "Ford Motor Company"
+        ) is False
+        assert names_company(
+            "Beauty retail sales slow in the fourth quarter", "ULTA", "Ulta Beauty"
+        ) is False
+
+
+class TestIndexNamesAreNotCompanies:
+    """
+    "Dow Jones" is not Dow Inc. It is also the most-written phrase in
+    financial news, so this is not a rare coincidence — every index story was
+    landing on DOW's row.
+    """
+
+    def test_the_dow_jones_index_is_not_dow_inc(self):
+        assert names_company(
+            "Dow Jones Futures Fall; Trump Makes This Demand With Fed Rate Hike Ahead",
+            "DOW", "Dow Inc.",
+        ) is False
+
+    def test_real_coverage_of_dow_still_matches(self):
+        assert names_company("Dow raises its quarterly dividend", "DOW", "Dow Inc.") is True
+
+    def test_the_nasdaq_index_is_not_nasdaq_inc(self):
+        assert names_company(
+            "Nasdaq Composite slides as tech selloff deepens", "NDAQ", "Nasdaq, Inc."
+        ) is False
+
+    def test_an_incidental_index_mention_does_not_hide_the_company(self):
+        # Blanking the index phrase must not take the company with it.
+        assert names_company(
+            "Is Hilton Worldwide Stock Outperforming the S&P 500?",
+            "HLT", "Hilton Worldwide Holdings Inc.",
+        ) is True
+
+
+class TestTheGenericListIsMeasuredNotGuessed:
+    """
+    The second half of GENERIC_NAME_WORDS was derived from the published
+    universe rather than written from intuition. This re-derives it, so a new
+    listing that introduces a collision fails here instead of putting one
+    company's headline on another's row.
+    """
+
+    # Shared because the companies are the same, not because the word is
+    # ambiguous: two share classes of Alphabet, and a parent with its own
+    # divisions in the other two cases.
+    SAME_COMPANY = {"alphabet", "fedex", "honeywell"}
+
+    def _universe(self):
+        import json
+        from pathlib import Path
+
+        snapshot = Path(__file__).resolve().parents[3] / "public" / "snapshot.json"
+        if not snapshot.exists():
+            pytest.skip("no published snapshot to measure against")
+        stocks = json.loads(snapshot.read_text())["stocks"]
+        return sorted({(r.get("n") or "").strip() for r in stocks if r.get("n")})
+
+    def test_the_generic_list_still_covers_the_universe(self):
+        from collections import defaultdict
+
+        from app.core.company_names import (
+            GENERIC_NAME_WORDS,
+            MIN_DISTINCTIVE_TOKEN,
+            name_tokens,
+        )
+
+        owners = defaultdict(set)
+        for name in self._universe():
+            for token in set(name_tokens(name)):
+                owners[token].add(name.replace(" (Class A)", "").replace(" (Class C)", ""))
+
+        unguarded = sorted(
+            word
+            for word, held_by in owners.items()
+            if len(held_by) > 1
+            and len(word) >= MIN_DISTINCTIVE_TOKEN
+            and word not in GENERIC_NAME_WORDS
+            and word not in self.SAME_COMPANY
+        )
+
+        assert not unguarded, (
+            "these words identify more than one company in the index and "
+            f"would match either of them on their own: {unguarded}"
+        )
+
+    def test_every_listed_company_can_be_matched_by_something(self):
+        from app.core.company_names import name_patterns
+
+        unmatchable = [n for n in self._universe() if not name_patterns(n)]
+
+        assert not unmatchable, (
+            "these companies have no pattern at all, so only their ticker "
+            f"could ever match and a one- or two-letter ticker never does: {unmatchable}"
+        )
+
+
+class TestNamesThatAreNothingButScaffolding:
+    """
+    Northern Trust and Southern Company. "Trust" and "Company" are corporate
+    scaffolding and come off; "northern" and "southern" name a direction. Both
+    were left with no pattern at all, and NTRS and SO appear in no headline,
+    so a real price-target story on Northern Trust was being thrown away.
+    """
+
+    def test_the_full_name_matches_when_its_parts_do_not(self):
+        assert names_company(
+            "Wells Fargo Adjusts Price Target on Northern Trust to $192 From $194",
+            "NTRS", "Northern Trust",
+        ) is True
+        assert names_company(
+            "Southern Company raises its dividend", "SO", "Southern Company"
+        ) is True
+
+    def test_the_direction_alone_still_is_not_enough(self):
+        assert names_company(
+            "Market Chatter: Dimon, Solomon Among Executives Slated for Wednesday Roundtable",
+            "SO", "Southern Company",
+        ) is False
+        assert names_company(
+            "Northern Europe braces for a cold snap", "NTRS", "Northern Trust"
+        ) is False
+
+    def test_a_short_name_that_is_not_generic_is_left_alone(self):
+        # "Dow Inc." and "Gap Inc." strip to one word too, but that word
+        # identifies them — requiring "Dow Inc" in a headline would match
+        # almost nothing.
+        assert names_company("Dow raises its quarterly dividend", "DOW", "Dow Inc.") is True
+        assert names_company("Gap raises its outlook", "GPS", "Gap Inc.") is True
+
+
+class TestWordsTwoCompaniesShare:
+    """
+    The measured half of the list, spot-checked at both ends: the word must
+    stop matching on its own, and the company must still be found by its name.
+    """
+
+    def test_one_companys_word_does_not_claim_anothers_story(self):
+        assert names_company(
+            "Is American Airlines Stock Cheap Enough Yet?",
+            "UAL", "United Airlines Holdings",
+        ) is False
+        assert names_company(
+            "5 Best Aerospace Stocks to Buy for 2027", "HWM", "Howmet Aerospace"
+        ) is False
+        assert names_company(
+            "Johnson Controls wins a contract", "JNJ", "Johnson & Johnson"
+        ) is False
+        assert names_company(
+            "Kinder Morgan expands its pipeline network", "MS", "Morgan Stanley"
+        ) is False
+
+    def test_the_company_is_still_found_by_its_own_name(self):
+        assert names_company(
+            "United Airlines lifts its outlook", "UAL", "United Airlines Holdings"
+        ) is True
+        assert names_company("Howmet beats on revenue", "HWM", "Howmet Aerospace") is True
+        assert names_company(
+            "Johnson & Johnson lifts guidance", "JNJ", "Johnson & Johnson"
+        ) is True
+        assert names_company(
+            "Morgan Stanley sees the index at 8,700", "MS", "Morgan Stanley"
+        ) is True

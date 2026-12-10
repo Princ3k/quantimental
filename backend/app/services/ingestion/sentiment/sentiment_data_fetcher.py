@@ -37,6 +37,7 @@ from typing import Any, Optional, Callable, Awaitable
 import httpx
 import trafilatura
 
+from app.core.company_names import names_company
 from app.core.config import get_settings
 from app.core.redaction import safe_detail
 from app.core.source_health import source_health
@@ -161,10 +162,18 @@ MARKETAUX_QUOTA_MESSAGE = (
 MAX_ARTICLE_LENGTH = 5000  # Truncate articles longer than this
 
 # Yahoo news is scoped to a ticker by Yahoo, but the tail of the list drifts
-# into general market stories. If at least this many articles actually name the
-# company we keep only those; below it we keep the lot, on the grounds that a
-# loose story about the sector still beats no sentiment at all.
-MIN_DIRECT_MATCHES = 3
+# into general market stories, and on the worst feeds the drift is most of the
+# list: of nine titled stories Yahoo returned for AAPL, two named Apple.
+#
+# This used to keep only the matching articles once three or more of them
+# matched, and otherwise keep everything — which gave up on relevance exactly
+# where relevance mattered most. AAPL's two matches fell under the threshold,
+# so all nine were scored, seven of them about other companies.
+#
+# Now any match is enough to prefer the matches. The whole feed is kept only
+# when nothing matches at all, because a loose story about the sector still
+# beats no sentiment whatsoever for a thinly covered listing — but that is a
+# last resort, not the behaviour two good articles get.
 
 _TAG_RE = re.compile(r"<[^>]+>")
 
@@ -567,27 +576,36 @@ def _normalise_yahoo_article(raw: dict) -> Optional[dict]:
 
 def _filter_relevant(articles: list[dict], ticker: str, company_name: Optional[str]) -> list[dict]:
     """
-    Prefer articles that actually name the company.
+    Keep the articles that actually name the company.
 
-    Yahoo scopes its feed to the ticker, but the tail drifts into general market
-    stories, so a feed for AAPL can carry a piece about SiriusXM. Dropping every
-    unmatched article would be too aggressive for thinly covered listings, so we
-    only tighten when there is enough direct coverage to tighten with.
+    The matching rule is shared with the attention sweep — see
+    ``app.core.company_names``, which documents what this function's own
+    previous rule got wrong. In short: it lowercased the ticker and
+    substring-matched it, so ALL matched the word "all" and IT matched
+    anything, and it accepted the first word of the company name on its own,
+    so any story saying "universal" scored as Universal Health Services.
+
+    Matching runs over the title and the summary rather than the title alone.
+    This path scores the text it keeps, so a company named anywhere in that
+    text is being written about; the attention sweep matches on the headline
+    alone because it picks one headline to display.
     """
-    # RACE.MI and SHOP.TO should still match on "RACE" and "SHOP".
-    base = ticker.split(".")[0].upper()
-    needles = {base.lower()}
-    if company_name:
-        # "Apple Inc." -> "apple"; the legal suffix rarely appears in headlines.
-        head = re.split(r"[ ,]", company_name.strip())[0].lower()
-        if len(head) > 2:
-            needles.add(head)
-
     direct = [
         a for a in articles
-        if any(n in f"{a['title']} {a['description']}".lower() for n in needles)
+        if names_company(f"{a['title']}. {a['description']}", ticker, company_name)
     ]
-    return direct if len(direct) >= MIN_DIRECT_MATCHES else articles
+
+    if direct:
+        return direct
+
+    # Nothing in the feed names the company. Sector-adjacent sentiment is
+    # thin evidence, so say so in the log rather than letting it pass as a
+    # clean reading.
+    logger.info(
+        "Yahoo news: no article names %s; scoring %d unmatched article(s)",
+        ticker, len(articles),
+    )
+    return articles
 
 
 async def _fetch_yahoo_news(
