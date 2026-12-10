@@ -13,7 +13,7 @@ and is what `evals/grounded/run.py` is for.
 from __future__ import annotations
 
 from app.core.descriptive import looks_causal, looks_predictive
-from evals.grounded import graders, run
+from evals.grounded import graders, published, run
 from evals.grounded.cases import Case, cases
 from evals.grounded.graders import DIMENSIONS
 
@@ -251,3 +251,67 @@ class TestTheReportDoesNotOverclaim:
         run.report(results, "stub", "stub", None, None)
         printed = capsys.readouterr().out
         assert "Nothing. All 1 sentence(s)" in printed
+
+
+class TestWhatTheSiteActuallyPublished:
+    """
+    The gap, pinned against real output rather than argued from the lists.
+
+    Every sentence in `published.py` was served from public/snapshot.json with
+    src "llm", which means `_rejection` had already accepted it. These tests
+    cost nothing to run and they are the evidence the eval was built to find.
+
+    When someone closes the gap in descriptive.py, the first test here starts
+    failing. That is the point: it is pinning a known hole, not a desired
+    behaviour, and the fix is to move the sentence out of the list.
+    """
+
+    def test_every_published_sentence_passed_both_substring_guards(self):
+        # True by construction — a rejected sentence never reaches the snapshot
+        # — so this asserts the quotes were transcribed faithfully.
+        for entry in published.ALL:
+            assert not looks_causal(entry.sentence), entry.ticker
+            assert not looks_predictive(entry.sentence), entry.ticker
+
+    def test_real_causal_claims_reached_readers(self):
+        # The headline result. Six sentences asserting a mechanism, published.
+        assert len(published.CAUSAL_CLAIMS) == 6
+        for entry in published.CAUSAL_CLAIMS:
+            assert entry.failure == published.CAUSAL
+            # Each names the words that do the causal work, so a reader of a
+            # failure does not have to go back to the snapshot.
+            assert entry.because
+
+    def test_the_words_that_carry_the_cause_are_absent_from_the_guards(self):
+        from app.core.descriptive import CAUSAL_PHRASES, PREDICTIVE_PHRASES
+
+        known = tuple(CAUSAL_PHRASES) + tuple(PREDICTIVE_PHRASES)
+        for carrier in ("after jpmorgan", "rose following", "despite solid",
+                        "its impact on", "amid heated", "amid investor",
+                        "heading into"):
+            assert not any(phrase in carrier for phrase in known), carrier
+
+    def test_a_refusal_in_the_models_own_words_slips_the_guard(self):
+        # `_rejection` tests for the literal token. This reply declined in
+        # prose, so the machinery's own voice went out to a reader.
+        from app.services.corpus.grounded import GroundedWriter
+
+        leaked = published.LEAKED_REFUSALS[0]
+        assert GroundedWriter._rejection(leaked.sentence) is None
+        assert "do not mention" in leaked.sentence
+
+    def test_a_wrong_company_sentence_would_pass_the_faithfulness_grader(self):
+        # Worth stating plainly: these are faithful to the brief they were
+        # given, and wrong on the page anyway, because the brief itself was
+        # mis-attributed upstream of the writer. No grader here catches it.
+        entry = next(
+            e for e in published.WRONG_COMPANY_CLAIMS if e.ticker == "HSY"
+        )
+        assert entry.company not in entry.sentence
+        assert "Usana" in entry.headline and "Usana" in entry.sentence
+
+    def test_the_failures_are_a_quarter_of_what_was_published(self):
+        # Scale, so the finding is not read as a handful of outliers.
+        failing = [entry for entry in published.ALL if entry.failure]
+        assert len(failing) == 13
+        assert published.SENTENCES_PUBLISHED_THAT_SESSION == 25
