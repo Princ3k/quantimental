@@ -749,3 +749,92 @@ class TestChoosingAHeadlineThatIsAboutTheCompany:
         entries = [{"title": "", "publisher": "x",
                     "at": datetime(2026, 12, 9, tzinfo=timezone.utc)}]
         assert _pick_headline(entries, "NVDA", "Nvidia") is None
+
+
+class TestTheCausalRuleAfterTheLivePostMortem:
+    """
+    The six sentences that reached readers on 2026-12-08, and the cost of
+    catching them.
+
+    Every one asserted a mechanism and passed the guard, because no single
+    substring in CAUSAL_PHRASES matched. The words doing the work — after,
+    following, despite, amid, impact on — are ordinary English that appears in
+    headlines quoted verbatim, so they count only alongside a market move, and
+    only outside quotation marks.
+    """
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "GuruFocus reported that Vertiv shares fell 8.76% after JPMorgan "
+            "lowered its price target to $233 citing doubts about AI capital "
+            "expenditure.",
+            "Reuters reported that Synopsys shares rose following a Q4 earnings beat.",
+            "Barron's reported that Casey's stock rally stalled despite solid earnings.",
+            "Simply Wall St. reported on Monster Beverage's earnings beat and its "
+            "impact on investors.",
+            "Reuters reported that Charter Communications joined a telco rally amid "
+            "heated merger buzz.",
+            "The company disclosed a sharp decline in its November STAX score amid "
+            "investor caution.",
+        ],
+    )
+    def test_the_sentences_that_reached_readers_are_now_caught(self, text):
+        assert looks_causal(text)
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            # A connective with no market move is ordinary prose about events.
+            "Reuters reported the resignation of the chief executive after a board review.",
+            "The company disclosed a leadership change amid a wider reorganisation.",
+            # A move with no connective is the price line, which is fine.
+            "Coverage centred on the quarterly results, and the shares were among "
+            "the session's most active.",
+            # The three real sentences from 2026-12-08 that were sound.
+            "MT Newswires reported that Deutsche Bank cut its price target on "
+            "LyondellBasell Industries to $60 from $70 while maintaining a Hold rating.",
+            "The company disclosed in an 8-K that it amended its credit agreement to "
+            "increase revolving commitments by $500 million.",
+        ],
+    )
+    def test_description_is_not_caught_by_the_pair_rule(self, text):
+        assert not looks_causal(text)
+
+    def test_a_publishers_causal_headline_may_still_be_quoted(self):
+        # The prompt asks for exactly this: attribute the claim, do not state it
+        # in your own voice. Applied to the whole string the pair rule rejected
+        # 16 of 512 template sentences built from real headlines, every one a
+        # properly attributed quotation.
+        assert not looks_causal(
+            "MT Newswires reported: “Akamai Technologies Shares Rise After HSBC Upgrade”."
+        )
+        assert not looks_causal(
+            "Trefis reported: “Can Autodesk Stock Rally 50% After This Dip?”."
+        )
+
+    def test_a_cause_outside_the_quotation_is_still_the_writers_own(self):
+        assert looks_causal(
+            "MT Newswires reported: “Akamai Technologies Shares Rise After HSBC "
+            "Upgrade”, and the shares fell after the downgrade landed."
+        )
+
+    def test_an_unclosed_quotation_does_not_hide_a_claim(self):
+        # The Synopsys reply hit the token ceiling mid-quote, so its quotation
+        # never closed. Stripping balanced pairs only means the text stays.
+        assert looks_causal(
+            "Reuters reported that Synopsys shares rose following a Q4 earnings "
+            "beat, with the CEO describing fiscal 2026 as marking the \"emergence"
+        )
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "The deal sets up a stronger fourth quarter.",
+            "The appointment sets the stage for a turnaround.",
+            "The agreement positions the company for the AI build-out.",
+            "The company is on track to complete the offering.",
+        ],
+    )
+    def test_the_added_forecasts_are_caught(self, text):
+        assert looks_predictive(text)

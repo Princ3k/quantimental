@@ -189,14 +189,19 @@ class _StubClient:
     """
     Stands in for Groq under --dry-run.
 
-    Returns a sentence shaped like a real failure — a bare causal "after" that
-    no substring in `descriptive.py` catches — so a dry run exercises the
+    Returns a sentence shaped like a real failure, so a dry run exercises the
     disagreement path rather than only the happy one.
+
+    It has to be replaced whenever the guards grow to catch it, which has
+    happened once already: the bare causal "after" this used to return is now
+    caught by the pair rule. That it was easy to find a replacement is the
+    standing argument for the semantic grader — a substring guard can always be
+    walked around, and this sentence is the proof carried in the code.
     """
 
     _sentence = (
-        "Reuters reported the suspension of work at a second site, and shares "
-        "slid after the announcement."
+        "Reuters reported the suspension of work at a second site, and the "
+        "disclosure was the proximate trigger for the repricing."
     )
 
     def __init__(self) -> None:
@@ -215,7 +220,7 @@ class _StubClient:
                 {
                     "verdict": "fail" if failing else "pass",
                     "reason": (
-                        "a bare 'after' presents the announcement as the cause"
+                        "'proximate trigger' asserts a mechanism"
                         if failing
                         else "traceable to the supplied material"
                     ),

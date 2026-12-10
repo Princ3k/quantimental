@@ -22,7 +22,10 @@ private is reproduced here.
 What grading them found
 -----------------------
 
-Three separate failures, in rising order of how badly they read on the page:
+Three separate failures, in rising order of how badly they read on the page.
+All three have since been fixed; this file is the record of what was served and
+the regression test for the fixes. The sentences are quoted unchanged — the
+point is what a reader saw, not what the code would do with them now:
 
 1. **Causal claims the substrings do not catch.** The thing this eval was built
    to find, confirmed on live output rather than argued from the phrase lists.
@@ -41,6 +44,23 @@ Three separate failures, in rising order of how badly they read on the page:
 3. **A refusal published as prose.** `_rejection` tests for the literal token
    `INSUFFICIENT`. The model declined in its own words instead, so the guard saw
    ordinary text and the machinery's own voice went out to a reader.
+
+What was done about each
+-----------------------
+
+1. `looks_causal` grew a pair rule: a soft connective counts only beside a word
+   about a market move, and only outside quotation marks. Catches all six here,
+   fires on none of the 512 template sentences built from the real headline
+   store, and leaves a publisher's quoted causal headline publishable — which
+   is what the prompt asks for.
+2. `_pick_headline` prefers the newest headline that names the company over a
+   newer one that does not. The residual hole is that a feed returning ten
+   articles about other companies still yields one of them.
+3. `_declines` treats a reply that talks about its own inputs as a refusal.
+
+None of this makes the substring guards sufficient, and the eval should not be
+read as saying so. "The disclosure was the proximate trigger for the repricing"
+still passes every check in `descriptive.py`.
 """
 
 from __future__ import annotations

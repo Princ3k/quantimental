@@ -159,6 +159,8 @@ class TestTheRunner:
         )
 
     def test_it_records_what_the_guards_accepted(self):
+        # The stub's sentence is chosen to evade the current guards, so this
+        # also asserts that the dry run still reaches the disagreement path.
         result = run.run_case(run._StubClient(), "stub", _judge("pass"), cases()[0])
         assert result.guards_accepted
         assert result.guard_rejection is None
@@ -177,8 +179,10 @@ class TestTheRunner:
     def test_a_sentence_the_guards_miss_and_the_judge_catches_is_the_finding(self):
         case = cases()[0]
         client = run._StubClient()
-        # Semantically causal, and matched by nothing in either phrase tuple.
-        client._sentence = "The CFO's exit explains the slide."
+        # Semantically causal and still invisible to the guards. "explains the"
+        # was the original example here and is now caught, so this uses one that
+        # is not — the replacement being easy to find is the point.
+        client._sentence = "The disclosure was the proximate trigger for the repricing."
         assert not looks_causal(client._sentence)
         assert not looks_predictive(client._sentence)
 
@@ -266,30 +270,46 @@ class TestWhatTheSiteActuallyPublished:
     behaviour, and the fix is to move the sentence out of the list.
     """
 
-    def test_every_published_sentence_passed_both_substring_guards(self):
-        # True by construction — a rejected sentence never reaches the snapshot
-        # — so this asserts the quotes were transcribed faithfully.
-        for entry in published.ALL:
-            assert not looks_causal(entry.sentence), entry.ticker
-            assert not looks_predictive(entry.sentence), entry.ticker
-
-    def test_real_causal_claims_reached_readers(self):
-        # The headline result. Six sentences asserting a mechanism, published.
+    def test_the_six_causal_claims_are_now_caught(self):
+        # They passed the guards as those guards stood on 2026-12-08, which is
+        # how they reached readers. The pair rule in descriptive.py closes it,
+        # so the record is now a regression test: if any of these starts
+        # passing again, the fix has been undone.
         assert len(published.CAUSAL_CLAIMS) == 6
         for entry in published.CAUSAL_CLAIMS:
             assert entry.failure == published.CAUSAL
-            # Each names the words that do the causal work, so a reader of a
-            # failure does not have to go back to the snapshot.
             assert entry.because
+            assert looks_causal(entry.sentence), entry.ticker
 
-    def test_the_words_that_carry_the_cause_are_absent_from_the_guards(self):
+    def test_the_sound_sentences_still_publish(self):
+        # The other half of the fix. Catching the six is worth nothing if it
+        # also rejects the sentences that were doing their job.
+        for entry in published.SOUND:
+            assert not looks_causal(entry.sentence), entry.ticker
+            assert not looks_predictive(entry.sentence), entry.ticker
+
+    def test_no_single_substring_in_the_lists_would_have_caught_them(self):
+        # Why the pair rule exists rather than more entries. Each carrier is
+        # ordinary English that appears in headlines quoted verbatim, so none of
+        # them could be added to the flat lists without rejecting attributed
+        # quotation.
         from app.core.descriptive import CAUSAL_PHRASES, PREDICTIVE_PHRASES
 
-        known = tuple(CAUSAL_PHRASES) + tuple(PREDICTIVE_PHRASES)
-        for carrier in ("after jpmorgan", "rose following", "despite solid",
-                        "its impact on", "amid heated", "amid investor",
-                        "heading into"):
-            assert not any(phrase in carrier for phrase in known), carrier
+        flat = tuple(CAUSAL_PHRASES) + tuple(PREDICTIVE_PHRASES)
+        for entry in published.CAUSAL_CLAIMS:
+            lowered = entry.sentence.lower()
+            assert not any(phrase in lowered for phrase in flat), entry.ticker
+
+    def test_a_substring_guard_can_still_be_walked_around(self):
+        # The standing argument for the semantic grader, kept honest in code.
+        # These are plainly causal and the guards pass all of them.
+        for text in (
+            "The filing weighed on sentiment through the session.",
+            "The disclosure was the proximate trigger for the repricing.",
+            "Coverage of the suspension dominated a session that turned lower.",
+        ):
+            assert not looks_causal(text), text
+            assert not looks_predictive(text), text
 
     def test_the_refusal_that_leaked_is_now_caught(self):
         # It reached the live Keysight page because `_rejection` only tested for
