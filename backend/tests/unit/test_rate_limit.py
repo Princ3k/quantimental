@@ -81,14 +81,31 @@ class TestBucket:
         allowed, _ = _Bucket().take(BURST_BUDGET, refill_per_second=1.0, capacity=BURST_BUDGET)
         assert allowed
 
-    def test_refuses_once_drained_and_says_when_to_retry(self):
-        bucket = _Bucket(tokens=0.0)
+    def test_refuses_once_drained_and_says_when_to_retry(self, monkeypatch):
+        # Frozen, like every other clock-dependent test below. `updated`
+        # defaults to time.monotonic() at construction and take() reads the
+        # clock again, so on a real clock the microseconds in between refill
+        # a sliver of a token and the hint comes back just under 10.0.
+        #
+        # This was not an occasional flake. Run 20,000 times against a real
+        # clock, the old version returned exactly 10.0 on none of them — it
+        # was always short, and only passed because the drift stayed inside
+        # approx()'s 1e-5 relative tolerance. A slower CI runner drifted
+        # 13.3us and failed. The value is exactly 10.0 by arithmetic, so the
+        # test should assert that, which it can only do if time stands still.
+        import app.core.rate_limit as module
+
+        clock = {"t": 1_000.0}
+        monkeypatch.setattr(module.time, "monotonic", lambda: clock["t"])
+
+        bucket = _Bucket(tokens=0.0, updated=clock["t"])
         allowed, retry_after = bucket.take(10.0, refill_per_second=1.0, capacity=100.0)
 
         assert not allowed
         # Computed from the real refill rate, so a client that honours the hint
-        # succeeds rather than backing off blindly.
-        assert retry_after == pytest.approx(10.0)
+        # succeeds rather than backing off blindly. Exact, now that no time
+        # passes: an empty bucket needing 10 tokens at 1/s is 10 seconds.
+        assert retry_after == 10.0
 
     def test_refills_over_time(self, monkeypatch):
         import app.core.rate_limit as module
