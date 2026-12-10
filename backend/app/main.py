@@ -24,8 +24,8 @@ from fastapi.responses import JSONResponse
 
 from app.api.routes import explain, market, news, signals
 from app.core import observability
-from app.core.observability import init_sentry
 from app.core.config import get_settings
+from app.core.observability import init_sentry, silence_secret_leaking_loggers
 from app.core.rate_limit import client_key, is_exempt, rate_limiter, request_cost
 from app.core.source_health import source_health
 from app.core.warmup import warm
@@ -37,6 +37,9 @@ logging.basicConfig(
     level=getattr(logging, settings.LOG_LEVEL),
     format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
 )
+# Immediately after basicConfig and before anything can make a request, or the
+# first one writes an API key into the log.
+silence_secret_leaking_loggers()
 logger = logging.getLogger(__name__)
 
 # Before the app is built, so an error raised while wiring routes or warming

@@ -60,6 +60,30 @@ IGNORED_ERRORS = (
 # fewer than half the tickers return data.
 NOISY_LOGGERS = ("yfinance",)
 
+# Loggers that must not run at INFO, and the reason is not noise.
+#
+# httpx logs every outbound request at INFO as its full URL, and MarketAux
+# takes its key as a query parameter — so each call wrote the live API token
+# into the container log in plaintext, where it sat in Railway's log viewer
+# for anyone with project access to read.
+#
+# redaction.py already strips `api_token=` from text, but it is applied to
+# exception details, and this path raises nothing: it is httpx's own
+# successful-request line. Sentry's ignore_logger does not help either, since
+# that governs what Sentry captures, not what is printed to stdout. The level
+# is the only thing that stops it.
+#
+# WARNING keeps the failures worth seeing — connection errors and retries are
+# logged above INFO — while dropping the one-line-per-request stream that
+# carried the credential.
+SECRET_LEAKING_LOGGERS = ("httpx", "httpcore")
+
+
+def silence_secret_leaking_loggers() -> None:
+    """Raise loggers that would otherwise print credentials to WARNING."""
+    for name in SECRET_LEAKING_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
+
 
 def _scrub(value: Any) -> Any:
     """Walk an event and redact every string in it."""

@@ -180,3 +180,59 @@ class TestNoisyLoggers:
 
         assert observability.init_sentry() is True
         assert ignored == list(observability.NOISY_LOGGERS)
+
+
+class TestCredentialsDoNotReachTheLog:
+    """
+    httpx logs every outbound request at INFO as its full URL, and MarketAux
+    takes its key as a query parameter — so every call printed the live API
+    token into the container log, where it sat in Railway's viewer.
+
+    redaction.py does not cover this. It is applied to exception details, and
+    a successful request raises nothing.
+    """
+
+    def test_httpx_is_raised_above_info(self):
+        import logging
+
+        from app.core.observability import silence_secret_leaking_loggers
+
+        logging.getLogger("httpx").setLevel(logging.INFO)
+        silence_secret_leaking_loggers()
+
+        assert logging.getLogger("httpx").level >= logging.WARNING
+        assert not logging.getLogger("httpx").isEnabledFor(logging.INFO)
+
+    def test_a_request_line_carrying_a_token_is_not_emitted(self, caplog):
+        import logging
+
+        from app.core.observability import silence_secret_leaking_loggers
+
+        silence_secret_leaking_loggers()
+
+        with caplog.at_level(logging.INFO):
+            logging.getLogger("httpx").info(
+                'HTTP Request: GET https://api.marketaux.com/v1/news/all'
+                '?api_token=SECRETVALUE&symbols=KO "HTTP/1.1 200 OK"'
+            )
+
+        assert "SECRETVALUE" not in caplog.text
+
+    def test_real_failures_still_get_through(self):
+        import logging
+
+        from app.core.observability import silence_secret_leaking_loggers
+
+        silence_secret_leaking_loggers()
+
+        assert logging.getLogger("httpx").isEnabledFor(logging.WARNING)
+
+    def test_the_app_silences_them_before_serving(self):
+        # The ordering is the whole point: one request before this runs and
+        # the key is already in the log.
+        from pathlib import Path
+
+        source = (Path(__file__).resolve().parents[2] / "app" / "main.py").read_text()
+
+        assert "silence_secret_leaking_loggers()" in source
+        assert source.index("silence_secret_leaking_loggers()") < source.index("init_sentry()")
