@@ -1067,3 +1067,151 @@ class TestEverySourceDeepDiveReadsIsFiltered:
         assert got["yahoo"] == "Universal Health Services"
         assert got["marketaux"] == "Universal Health Services"
         assert got["twitter"] == "searched by cashtag"
+
+
+class TestWhatMarketauxItselfSaysTheArticleIsAbout:
+    """
+    MarketAux tags every entity it finds with a match_score, and per mention
+    reports whether it was found in the title or the body. Both were being
+    captured and thrown away.
+
+    Nothing here compares match_score against a constant. MarketAux documents
+    it only as "the overall strength of the matching for the identified
+    entity" and states no range; the values in its own examples run from 12.13
+    to 82.04. So the comparisons are ratios inside a single article, which
+    need no scale, and the numbers below are the documented examples.
+    """
+
+    def _article(self, *entities: dict) -> dict:
+        return {"title": "", "description": "", "entities": list(entities)}
+
+    def _entity(self, symbol, score, in_title=False):
+        entity = {"symbol": symbol, "match_score": score}
+        if in_title:
+            entity["highlights"] = [{"highlighted_in": "title", "highlight": "..."}]
+        return entity
+
+    def test_an_entity_found_in_the_title_is_what_the_article_is_about(self):
+        # 34.292408 with highlighted_in "title" is MarketAux's own AMZN example.
+        article = self._article(self._entity("AMZN", 34.292408, in_title=True))
+        article["entity_match"] = fetcher._entity_standing(article, "AMZN")
+
+        assert fetcher._marketaux_vouches_for_it(article) is True
+
+    def test_a_passing_mention_in_an_article_led_by_someone_else(self):
+        # Ours at 12.13 against a leader at 82.04 — both documented values.
+        article = self._article(
+            self._entity("TSLA", 12.133104),
+            self._entity("BTCUSD", 82.04055),
+        )
+        article["entity_match"] = fetcher._entity_standing(article, "TSLA")
+
+        assert fetcher._marketaux_vouches_for_it(article) is False
+
+    def test_being_the_leading_entity_is_enough(self):
+        article = self._article(
+            self._entity("TSLA", 17.491323),
+            self._entity("AMZN", 12.133104),
+        )
+        article["entity_match"] = fetcher._entity_standing(article, "TSLA")
+
+        assert fetcher._marketaux_vouches_for_it(article) is True
+
+    def test_being_the_only_entity_listed_proves_nothing(self):
+        # The trap. We send filter_entities=true, so MarketAux returns only
+        # the entities matching the query — our symbol, alone, on almost every
+        # article. Comparing its score to the highest score present would
+        # compare it to itself and vouch for everything, which would disable
+        # the name filter instead of adding to it.
+        article = self._article(self._entity("UHS", 80.0))
+        article["entity_match"] = fetcher._entity_standing(article, "UHS")
+
+        assert article["entity_match"]["rival_lead"] == 0.0
+        assert fetcher._marketaux_vouches_for_it(article) is False
+
+    def test_the_standing_reads_rivals_listed_before_our_symbol(self):
+        # The sentiment lookup beside this one breaks out of its loop on
+        # finding our symbol, so anything after it is never seen. The rival
+        # lead has to be measured across all of them.
+        article = self._article(
+            self._entity("ETHUSD", 65.22654),
+            self._entity("TSLA", 12.133104),
+        )
+
+        standing = fetcher._entity_standing(article, "TSLA")
+
+        assert standing["score"] == 12.133104
+        assert standing["rival_lead"] == 65.22654
+
+    def test_missing_or_unparseable_scores_do_not_vouch_or_crash(self):
+        for entities in (
+            [{"symbol": "UHS"}, {"symbol": "X", "match_score": 50.0}],
+            [{"symbol": "UHS", "match_score": None}, {"symbol": "X", "match_score": 50.0}],
+            [{"symbol": "UHS", "match_score": "nope"}, {"symbol": "X", "match_score": 50.0}],
+            ["this is not an entity at all"],
+            [],
+        ):
+            article = {"title": "", "description": "", "entities": entities}
+            article["entity_match"] = fetcher._entity_standing(article, "UHS")
+            assert fetcher._marketaux_vouches_for_it(article) is False, entities
+
+    def test_an_article_cached_before_this_existed_still_works(self):
+        # Entries persisted by the previous version carry no entity_match.
+        assert fetcher._marketaux_vouches_for_it({"title": "x", "description": ""}) is False
+
+
+class TestTheProviderRescuesWhatTheNameRuleMisses:
+    @pytest.mark.asyncio
+    async def test_a_title_that_names_no_company_is_kept_on_the_providers_word(
+        self, monkeypatch
+    ):
+        _patch_settings(monkeypatch, marketaux="key")
+        _patch_httpx(monkeypatch, lambda request: httpx.Response(200, json={"data": [
+            {
+                "title": "iPhone maker cuts component orders",
+                "description": "", "url": "https://example.com/a",
+                "published_at": "2026-12-08T00:00:00Z", "source": "example.com",
+                "entities": [{
+                    "symbol": "AAPL", "sentiment_score": -0.3, "match_score": 41.5,
+                    "highlights": [{"highlighted_in": "title", "highlight": "iPhone maker"}],
+                }],
+            },
+            {
+                "title": "Samsung lifts memory guidance",
+                "description": "", "url": "https://example.com/b",
+                "published_at": "2026-12-07T00:00:00Z", "source": "example.com",
+                "entities": [
+                    {"symbol": "SSNLF", "sentiment_score": 0.5, "match_score": 60.0},
+                    {"symbol": "AAPL", "sentiment_score": 0.1, "match_score": 4.0},
+                ],
+            },
+        ]}))
+
+        outcome = await fetcher._fetch_marketaux("AAPL", company_name="Apple Inc.")
+
+        # The first names no company our rule knows, but MarketAux found AAPL
+        # in the title. The second is Samsung's story, which AAPL is a
+        # footnote to, and it goes.
+        assert [a["title"] for a in outcome.items] == [
+            "iPhone maker cuts component orders"
+        ]
+
+    @pytest.mark.asyncio
+    async def test_the_provider_cannot_overrule_a_name_match(self, monkeypatch):
+        # The market-research filler that lists ten companies does name ours,
+        # and the name rule keeps it. The provider signal is additive, so a
+        # low match_score must not take it away.
+        _patch_settings(monkeypatch, marketaux="key")
+        _patch_httpx(monkeypatch, lambda request: httpx.Response(200, json={"data": [{
+            "title": "Elevator Market Forecast, Profiling Otis, Schindler & 7 Others",
+            "description": "", "url": "https://example.com/a",
+            "published_at": "2026-12-08T00:00:00Z", "source": "example.com",
+            "entities": [
+                {"symbol": "OTIS", "sentiment_score": 0.0, "match_score": 3.0},
+                {"symbol": "SIEGY", "sentiment_score": 0.0, "match_score": 70.0},
+            ],
+        }]}))
+
+        outcome = await fetcher._fetch_marketaux("OTIS", company_name="Otis Worldwide")
+
+        assert outcome.count == 1

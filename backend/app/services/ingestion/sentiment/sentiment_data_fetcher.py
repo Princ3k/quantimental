@@ -158,6 +158,25 @@ MARKETAUX_QUOTA_MESSAGE = (
     "MarketAux daily quota is spent; not asking again until it resets at UTC midnight"
 )
 
+# How much of the leading *other* company's match_score our symbol has to
+# carry before MarketAux counts as vouching for the article being about it.
+#
+# A share, not a threshold. MarketAux documents match_score only as "the
+# overall strength of the matching for the identified entity" and gives no
+# range; the values in its own examples run from 12.13 to 82.04. So an
+# absolute cutoff would be a number I made up. A ratio against another entity
+# in the same article needs no scale: at a half it says "this company is one
+# of the ones the article is about", and an article led by someone else at
+# twice our score is one we are incidental to.
+#
+# Against *another* entity specifically, because we send
+# `filter_entities=true`, which asks MarketAux to return only the entities
+# matching the query. So the usual response lists our symbol and nothing
+# else, and comparing it to the highest score present would compare it to
+# itself — true for every article ever returned, which would quietly disable
+# the name filter rather than adding to it.
+MARKETAUX_LEAD_SHARE = 0.5
+
 # Content Fetching configuration
 MAX_ARTICLE_LENGTH = 5000  # Truncate articles longer than this
 
@@ -612,12 +631,82 @@ def _normalise_yahoo_article(raw: dict) -> Optional[dict]:
     }
 
 
+def _entity_standing(article: dict, ticker: str) -> dict:
+    """
+    Where MarketAux placed our symbol among the companies it found.
+
+    Three things come back. ``in_title`` is categorical and needs no scale:
+    MarketAux reports, per mention, whether it found the entity in the title
+    or the body, and a company named in the title is what the article is
+    about. ``score`` is our symbol's match_score, and ``rival_lead`` is the
+    highest score among the *other* companies in the article — which is what
+    tells "one of the companies this is about" from "mentioned in passing".
+
+    ``rival_lead`` is 0 when MarketAux listed no other company, which is the
+    normal case because we ask it to filter entities to our query. A zero
+    there means "no comparison available", not "our symbol dominates".
+    """
+    score = 0.0
+    rival_lead = 0.0
+    in_title = False
+
+    for entity in article.get("entities") or []:
+        if not isinstance(entity, dict):
+            continue
+        try:
+            value = float(entity.get("match_score") or 0.0)
+        except (TypeError, ValueError):
+            value = 0.0
+
+        if (entity.get("symbol") or "").upper() == ticker:
+            score = value
+            in_title = any(
+                isinstance(h, dict) and (h.get("highlighted_in") or "") == "title"
+                for h in (entity.get("highlights") or [])
+            )
+        else:
+            rival_lead = max(rival_lead, value)
+
+    return {"score": score, "rival_lead": rival_lead, "in_title": in_title}
+
+
+def _marketaux_vouches_for_it(article: dict) -> bool:
+    """
+    Whether MarketAux places this article's subject on our symbol.
+
+    This only ever rescues an article the name rule rejected — a title like
+    "iPhone maker cuts orders" names no company our rule knows, while
+    MarketAux has found AAPL and can say where. It is deliberately not
+    allowed to overrule a name match: the case that would want vetoing is the
+    market-research filler that lists ten companies, and there our symbol is
+    in the title, so MarketAux agrees with the name rule rather than
+    contradicting it. There is nothing for a veto to catch and it could only
+    throw away real coverage.
+
+    In practice the title signal is the one that fires, since `filter_entities`
+    leaves most responses with no other company to compare against. The ratio
+    is kept because it is correct when one is there.
+    """
+    standing = article.get("entity_match") or {}
+
+    if standing.get("in_title"):
+        return True
+
+    score = standing.get("score") or 0.0
+    rival_lead = standing.get("rival_lead") or 0.0
+    if not rival_lead:
+        return False
+
+    return score >= MARKETAUX_LEAD_SHARE * rival_lead
+
+
 def _filter_relevant(
     items: list[dict],
     ticker: str,
     company_name: Optional[str],
     fields: tuple[str, ...] = ("title", "description"),
     fallback: bool = True,
+    also: Optional[Callable[[dict], bool]] = None,
 ) -> list[dict]:
     """
     Keep the items that actually name the company.
@@ -633,6 +722,10 @@ def _filter_relevant(
     paths score the text they keep, so a company named anywhere in that text
     is being written about; the attention sweep matches on the headline alone
     because it picks one headline to display.
+
+    ``also`` is a second, independent way for an item to qualify, used by
+    MarketAux to let the provider's own entity matching speak. It can only
+    add items, never remove one the name matched.
 
     ``fallback`` says what to do when nothing matches, and the two sources
     that set it differently have different reasons:
@@ -652,6 +745,7 @@ def _filter_relevant(
         if names_company(
             ". ".join(str(item.get(f) or "") for f in fields), ticker, company_name
         )
+        or (also is not None and also(item))
     ]
 
     if kept or not fallback:
@@ -805,7 +899,10 @@ async def _fetch_marketaux(
     cached = _marketaux_cache.get(cache_key)
     if cached is not None:
         return SourceOutcome(
-            _filter_relevant(list(cached), ticker, company_name), "ok"
+            _filter_relevant(
+                list(cached), ticker, company_name, also=_marketaux_vouches_for_it
+            ),
+            "ok",
         )
 
     async with httpx.AsyncClient(timeout=DEFAULT_TIMEOUT) as client:
@@ -855,6 +952,8 @@ async def _fetch_marketaux(
                         ticker_relevance = entity.get("match_score", 0)
                         break
 
+                standing = _entity_standing(article, ticker)
+
                 return {
                     "source": "marketaux",
                     "news_source": article.get("source", ""),
@@ -865,6 +964,9 @@ async def _fetch_marketaux(
                     "published_at": article.get("published_at", ""),
                     "sentiment_score": ticker_sentiment,
                     "relevance_score": ticker_relevance,
+                    # Our symbol's standing among the entities MarketAux
+                    # found, carried so the relevance filter can read it.
+                    "entity_match": standing,
                     "keywords": article.get("keywords", "").split(",") if article.get("keywords") else [],
                     "is_cached": is_cached,
                     "entities": [
@@ -872,6 +974,7 @@ async def _fetch_marketaux(
                             "symbol": e.get("symbol"),
                             "name": e.get("name"),
                             "sentiment": e.get("sentiment_score", 0),
+                            "match_score": e.get("match_score", 0),
                         }
                         for e in article.get("entities", [])[:5]
                     ],
@@ -886,7 +989,11 @@ async def _fetch_marketaux(
             # would turn one bad minute into half an hour of nothing.
             _marketaux_cache.set(cache_key, list(news_articles))
             return SourceOutcome(
-                _filter_relevant(news_articles, ticker, company_name), "ok"
+                _filter_relevant(
+                    news_articles, ticker, company_name,
+                    also=_marketaux_vouches_for_it,
+                ),
+                "ok",
             )
 
         except httpx.HTTPStatusError as exc:
