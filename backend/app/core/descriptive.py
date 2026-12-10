@@ -81,6 +81,26 @@ _SOFT_CONNECTIVES = (
 # The move half of that pair: a price, a reaction, or the people having it. A
 # sentence describing what coverage was about has no need of these, and a
 # sentence that has both is tying an event to a market outcome.
+# "after" and "following" do double duty. Beside a move they assert a cause;
+# introducing earlier coverage they do the job the prompt asks for — "the
+# second such departure this year" needs to be sayable. Found by replaying this
+# rule over the 25 sentences the live site was serving: it withheld Lululemon's
+# "following Michael Burry's earlier questioning", Supermicro's "following prior
+# coverage of a claim" and Hershey's "following earlier coverage of an $180
+# million windfall", none of which claims anything caused anything.
+#
+# Only these two connectives are exempt-eligible, and only when a word about
+# coverage or recency follows closely. Extending it to the rest would cancel
+# real findings: Monster Beverage's "its impact on investors" is followed, two
+# clauses later, by "a prior article", and that sentence is a genuine catch.
+_SEQUENCING_CONNECTIVES = ("after", "following")
+_COVERAGE_WORDS = (
+    "earlier", "prior", "previous", "coverage", "report", "reports",
+    "reported", "reporting", "article", "articles", "story", "stories",
+    "session",
+)
+_LOOKAHEAD_CHARS = 44
+
 _MOVE_WORDS = (
     "shares", "share price", "stock", "stocks", "investors", "rally",
     "selloff", "sell-off", "slide", "slid", "fell", "rose", "dropped",
@@ -116,6 +136,26 @@ def _outside_quotes(text: str) -> str:
     return _QUOTED.sub(" ", text or "")
 
 
+
+def _asserts_with(asserted: str, phrase: str) -> bool:
+    """
+    Whether this connective is doing causal work somewhere in the text.
+
+    Every occurrence is checked, because one sentence can both sequence
+    coverage and assert a cause — the Vertiv sentence did exactly that, with
+    "fell 8.76% after JPMorgan lowered its price target" alongside a harmless
+    "following an earlier IBD article".
+    """
+    exemptible = phrase in _SEQUENCING_CONNECTIVES
+    for match in re.finditer(rf"\b{re.escape(phrase)}", asserted):
+        if not exemptible:
+            return True
+        ahead = asserted[match.end():match.end() + _LOOKAHEAD_CHARS]
+        if not any(_has_word(ahead, word) for word in _COVERAGE_WORDS):
+            return True
+    return False
+
+
 def looks_predictive(text: str) -> bool:
     """True when the text forecasts or advises despite being told not to."""
     lowered = (text or "").lower()
@@ -143,9 +183,9 @@ def looks_causal(text: str) -> bool:
     # solid earnings", "its impact on investors", "joined a telco rally amid
     # heated merger buzz", "decline ... amid investor caution".
     asserted = _outside_quotes(lowered)
-    return any(_has_word(asserted, word) for word in _MOVE_WORDS) and any(
-        _has_word(asserted, phrase) for phrase in _SOFT_CONNECTIVES
-    )
+    if not any(_has_word(asserted, word) for word in _MOVE_WORDS):
+        return False
+    return any(_asserts_with(asserted, phrase) for phrase in _SOFT_CONNECTIVES)
 
 
 __all__ = [

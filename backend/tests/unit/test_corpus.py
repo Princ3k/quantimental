@@ -719,6 +719,48 @@ class TestTheCausalRuleAfterTheLivePostMortem:
     @pytest.mark.parametrize(
         "text",
         [
+            # Noting that earlier coverage existed is what the prompt asks for
+            # — "the second such departure this year" has to be sayable — and
+            # the first version of the pair rule withheld all three of these
+            # from the live site. None claims anything caused anything.
+            "Stocktwits reported that Lululemon's CEO admitted its icons had "
+            "become stale and outlined a \"fast-track model\" to reverse a "
+            "product slump, following Michael Burry's earlier questioning of "
+            "the company's long-term prospects.",
+            "Motley Fool reported on the slump in Super Micro Computer stock, "
+            "following prior coverage of a claim that Nvidia blocked some of "
+            "the company's deals.",
+            "Motley Fool reported that Usana Health Services stock rose nearly "
+            "14%, following earlier coverage of an $180 million windfall from "
+            "the Built Brands sale.",
+        ],
+    )
+    def test_sequencing_earlier_coverage_is_not_a_causal_claim(self, text):
+        assert not looks_causal(text)
+
+    def test_a_cause_survives_a_harmless_sequencing_clause(self):
+        # The Vertiv sentence did both: a real causal claim, and a harmless
+        # "following an earlier IBD article". Every occurrence is checked, so
+        # the exemption on one cannot excuse the other.
+        assert looks_causal(
+            "GuruFocus reported that Vertiv shares fell 8.76% after JPMorgan "
+            "lowered its price target to $233, following an earlier IBD article "
+            "on the company's role in the AI stack."
+        )
+
+    def test_the_exemption_does_not_reach_the_other_connectives(self):
+        # Monster Beverage's "its impact on investors" is followed two clauses
+        # later by "a prior article". Extending the exemption past after and
+        # following would have cancelled a genuine catch.
+        assert looks_causal(
+            "Simply Wall St. reported on Monster Beverage's earnings beat and "
+            "its impact on investors, following a prior article questioning if "
+            "the stock was already priced for its cash flow story."
+        )
+
+    @pytest.mark.parametrize(
+        "text",
+        [
             "The deal sets up a stronger fourth quarter.",
             "The appointment sets the stage for a turnaround.",
             "The agreement positions the company for the AI build-out.",

@@ -63,6 +63,18 @@ What was done about each
    are pinned against it in `tests/unit/test_headlines.py`.
 3. `_declines` treats a reply that talks about its own inputs as a refusal.
 
+Replayed against the live snapshot afterwards, the three fixes withhold 13 of
+the 25 sentences and strip the headline from 10 rows, leaving 7 published. That
+replay is also what caught the pair rule's own false positives: it was
+withholding Lululemon's, Supermicro's and Hershey's sentences for saying
+"following earlier coverage", which is sequencing and is what the prompt asks
+for. Fixed, and tested.
+
+One known false positive survives. The Adobe sentence is withheld because
+"cybersecurity stocks" in one clause supplies a move word for "amid a fair value
+debate" in another. The rule reads a sentence as a bag of words and cannot see
+clause boundaries; that row loses its sentence to the headline filter anyway.
+
 None of this makes the substring guards sufficient, and the eval should not be
 read as saying so. "The disclosure was the proximate trigger for the repricing"
 still passes every check in `descriptive.py`.
