@@ -26,6 +26,7 @@ the root directory is the step that breaks the build if you skip it.**
    | Variable | Value |
    | --- | --- |
    | `GROQ_API_KEY` | your Groq key |
+   | `MARKETAUX_API_KEY` | your MarketAux key — see the quota section below |
    | `CORS_ORIGINS` | your Vercel URL, comma-separated (see step 3 below) |
    | `LOG_LEVEL` | `INFO` |
 

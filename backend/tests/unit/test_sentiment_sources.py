@@ -1215,3 +1215,51 @@ class TestTheProviderRescuesWhatTheNameRuleMisses:
         outcome = await fetcher._fetch_marketaux("OTIS", company_name="Otis Worldwide")
 
         assert outcome.count == 1
+
+
+class TestTheProviderSignalIsObservable:
+    """
+    Whether the title signal fires in production cannot be checked from here,
+    so the one place that applies it says what it did. A line reading
+    "provider vouched 0" across every ticker is how we would learn that
+    `filter_entities=true` suppresses `highlights`.
+    """
+
+    def test_the_log_says_which_signal_spoke(self, caplog):
+        articles = [
+            {
+                "title": "iPhone maker cuts orders", "description": "",
+                "entity_match": {"score": 41.5, "rival_lead": 0.0, "in_title": True},
+            },
+            {
+                "title": "Apple lifts guidance", "description": "",
+                "entity_match": {"score": 30.0, "rival_lead": 0.0, "in_title": False},
+            },
+            {
+                "title": "Samsung lifts memory guidance", "description": "",
+                "entity_match": {"score": 4.0, "rival_lead": 60.0, "in_title": False},
+            },
+        ]
+
+        with caplog.at_level("INFO"):
+            kept = fetcher._marketaux_relevant(articles, "AAPL", "Apple Inc.")
+
+        assert len(kept) == 2
+        line = next(r.getMessage() for r in caplog.records if "MarketAux relevance" in r.getMessage())
+        assert "kept 2 of 3" in line
+        assert "provider vouched 1" in line
+        assert "1 by a title mention" in line
+        assert "1 article(s) listed another company" in line
+
+    def test_a_feed_the_provider_never_vouches_for_is_visible_as_zero(self, caplog):
+        # What a suppressed `highlights` field would look like in the log.
+        articles = [
+            {"title": "Apple lifts guidance", "description": "",
+             "entity_match": {"score": 30.0, "rival_lead": 0.0, "in_title": False}},
+        ]
+
+        with caplog.at_level("INFO"):
+            fetcher._marketaux_relevant(articles, "AAPL", "Apple Inc.")
+
+        line = next(r.getMessage() for r in caplog.records if "MarketAux relevance" in r.getMessage())
+        assert "provider vouched 0" in line

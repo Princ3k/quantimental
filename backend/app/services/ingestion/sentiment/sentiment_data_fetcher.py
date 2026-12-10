@@ -700,6 +700,42 @@ def _marketaux_vouches_for_it(article: dict) -> bool:
     return score >= MARKETAUX_LEAD_SHARE * rival_lead
 
 
+def _marketaux_relevant(
+    articles: list[dict], ticker: str, company_name: Optional[str]
+) -> list[dict]:
+    """
+    Apply both relevance signals to a MarketAux feed, and record which spoke.
+
+    The counts are logged because the title signal is the one part of this
+    that cannot be checked from a developer machine. Whether MarketAux still
+    returns `highlights` when we send `filter_entities=true` is undocumented,
+    and if it does not, `in_title` is simply never true: the name rule carries
+    the filter alone and nothing fails loudly. "provider vouched 0" in the log
+    is what that looks like, and it is the difference between this signal
+    working and quietly doing nothing.
+    """
+    kept = _filter_relevant(
+        articles, ticker, company_name, also=_marketaux_vouches_for_it
+    )
+
+    vouched = [a for a in kept if _marketaux_vouches_for_it(a)]
+    by_title = sum(
+        1 for a in vouched if (a.get("entity_match") or {}).get("in_title")
+    )
+    comparable = sum(
+        1 for a in articles if (a.get("entity_match") or {}).get("rival_lead")
+    )
+
+    logger.info(
+        "MarketAux relevance for %s: kept %d of %d; provider vouched %d "
+        "(%d by a title mention, %d by score); %d article(s) listed another "
+        "company to compare against",
+        ticker, len(kept), len(articles), len(vouched),
+        by_title, len(vouched) - by_title, comparable,
+    )
+    return kept
+
+
 def _filter_relevant(
     items: list[dict],
     ticker: str,
@@ -899,10 +935,7 @@ async def _fetch_marketaux(
     cached = _marketaux_cache.get(cache_key)
     if cached is not None:
         return SourceOutcome(
-            _filter_relevant(
-                list(cached), ticker, company_name, also=_marketaux_vouches_for_it
-            ),
-            "ok",
+            _marketaux_relevant(list(cached), ticker, company_name), "ok"
         )
 
     async with httpx.AsyncClient(timeout=DEFAULT_TIMEOUT) as client:
@@ -989,11 +1022,7 @@ async def _fetch_marketaux(
             # would turn one bad minute into half an hour of nothing.
             _marketaux_cache.set(cache_key, list(news_articles))
             return SourceOutcome(
-                _filter_relevant(
-                    news_articles, ticker, company_name,
-                    also=_marketaux_vouches_for_it,
-                ),
-                "ok",
+                _marketaux_relevant(news_articles, ticker, company_name), "ok"
             )
 
         except httpx.HTTPStatusError as exc:
