@@ -395,7 +395,41 @@ async def _reddit_authenticated(ticker: str, limit: int, token: str) -> SourceOu
     return SourceOutcome(posts, "ok")
 
 
-async def _fetch_reddit(ticker: str, limit: int = 25) -> SourceOutcome:
+def _only_about_the_company(
+    outcome: SourceOutcome, ticker: str, company_name: Optional[str]
+) -> SourceOutcome:
+    """
+    Drop the Reddit posts that merely matched the search text.
+
+    The search is ``q=<ticker>`` against the investing subreddits, which for a
+    ticker that is also a word — ALL, IT, ON, SO, NOW, KEY — returns the
+    subreddit's general chatter. Those posts were being counted as mentions
+    and scored as discussion of the company.
+    """
+    if outcome.status != "ok":
+        return outcome
+
+    kept = _filter_relevant(
+        outcome.items, ticker, company_name,
+        fields=("title", "text"), fallback=False,
+    )
+    if len(kept) == outcome.count:
+        return outcome
+
+    logger.info(
+        "Reddit: %d of %d posts mention %s", len(kept), outcome.count, ticker
+    )
+    if not kept:
+        return SourceOutcome(
+            [], "empty",
+            f"posts matched a search for {ticker} but none mention the company",
+        )
+    return SourceOutcome(kept, "ok", outcome.detail)
+
+
+async def _fetch_reddit(
+    ticker: str, limit: int = 25, company_name: Optional[str] = None
+) -> SourceOutcome:
     """
     Fetch recent Reddit posts about a ticker from the public RSS feeds.
 
@@ -428,8 +462,12 @@ async def _fetch_reddit(ticker: str, limit: int = 25) -> SourceOutcome:
 
     # Cache failures too: hammering a source that just rate-limited us is how a
     # slow hour becomes a blocked one.
+    #
+    # The raw feed is what gets cached, and relevance is applied after. The
+    # cache is keyed by ticker alone, so storing a filtered feed would pin one
+    # company's filter onto every later caller.
     _reddit_cache.set(ticker, outcome)
-    return outcome
+    return _only_about_the_company(outcome, ticker, company_name)
 
 
 async def _reddit_anonymous(ticker: str, limit: int) -> SourceOutcome:
@@ -574,9 +612,15 @@ def _normalise_yahoo_article(raw: dict) -> Optional[dict]:
     }
 
 
-def _filter_relevant(articles: list[dict], ticker: str, company_name: Optional[str]) -> list[dict]:
+def _filter_relevant(
+    items: list[dict],
+    ticker: str,
+    company_name: Optional[str],
+    fields: tuple[str, ...] = ("title", "description"),
+    fallback: bool = True,
+) -> list[dict]:
     """
-    Keep the articles that actually name the company.
+    Keep the items that actually name the company.
 
     The matching rule is shared with the attention sweep — see
     ``app.core.company_names``, which documents what this function's own
@@ -585,27 +629,42 @@ def _filter_relevant(articles: list[dict], ticker: str, company_name: Optional[s
     anything, and it accepted the first word of the company name on its own,
     so any story saying "universal" scored as Universal Health Services.
 
-    Matching runs over the title and the summary rather than the title alone.
-    This path scores the text it keeps, so a company named anywhere in that
-    text is being written about; the attention sweep matches on the headline
-    alone because it picks one headline to display.
+    Matching runs over every field named rather than the title alone. These
+    paths score the text they keep, so a company named anywhere in that text
+    is being written about; the attention sweep matches on the headline alone
+    because it picks one headline to display.
+
+    ``fallback`` says what to do when nothing matches, and the two sources
+    that set it differently have different reasons:
+
+    * **Keep everything** for Yahoo and MarketAux. Both scope their feed to
+      the symbol themselves, so an article that fails to name the company is
+      usually drift at the tail of a feed that is still broadly about it. A
+      loose story beats no sentiment at all for a thinly covered listing.
+    * **Keep nothing** for Reddit, because there the noise is the query. A
+      bare text search for "ALL" inside r/stocks returns posts containing the
+      word "all", which is most of them; they are not weak evidence about
+      Allstate, they are evidence about nothing. "No discussion found" is the
+      honest answer and the service already reports it.
     """
-    direct = [
-        a for a in articles
-        if names_company(f"{a['title']}. {a['description']}", ticker, company_name)
+    kept = [
+        item for item in items
+        if names_company(
+            ". ".join(str(item.get(f) or "") for f in fields), ticker, company_name
+        )
     ]
 
-    if direct:
-        return direct
+    if kept or not fallback:
+        return kept
 
     # Nothing in the feed names the company. Sector-adjacent sentiment is
     # thin evidence, so say so in the log rather than letting it pass as a
     # clean reading.
     logger.info(
-        "Yahoo news: no article names %s; scoring %d unmatched article(s)",
-        ticker, len(articles),
+        "no article names %s; scoring %d unmatched article(s)",
+        ticker, len(items),
     )
-    return articles
+    return items
 
 
 async def _fetch_yahoo_news(
@@ -717,6 +776,7 @@ async def _fetch_marketaux(
     limit: int = 10,
     url_filter_func: Optional[Callable[[str], Awaitable[bool]]] = None,
     skip_full_text: bool = False,
+    company_name: Optional[str] = None,
 ) -> SourceOutcome:
     """
     Fetch financial news from MarketAux, which scores sentiment per entity.
@@ -738,10 +798,15 @@ async def _fetch_marketaux(
 
     # Cached per ticker and per limit: a request for ten articles must not be
     # served from an entry that only holds three.
+    # Relevance is applied after the cache, not before it: the cache exists to
+    # protect a 100-request daily quota across redeploys, and keying it by
+    # company name as well would halve its hit rate for no gain.
     cache_key = f"{ticker}:{limit}:{int(bool(skip_full_text))}"
     cached = _marketaux_cache.get(cache_key)
     if cached is not None:
-        return SourceOutcome(list(cached), "ok")
+        return SourceOutcome(
+            _filter_relevant(list(cached), ticker, company_name), "ok"
+        )
 
     async with httpx.AsyncClient(timeout=DEFAULT_TIMEOUT) as client:
         try:
@@ -820,7 +885,9 @@ async def _fetch_marketaux(
             # Only successes are cached. Caching an empty or failed result
             # would turn one bad minute into half an hour of nothing.
             _marketaux_cache.set(cache_key, list(news_articles))
-            return SourceOutcome(news_articles, "ok")
+            return SourceOutcome(
+                _filter_relevant(news_articles, ticker, company_name), "ok"
+            )
 
         except httpx.HTTPStatusError as exc:
             code = exc.response.status_code
@@ -1005,9 +1072,16 @@ async def fetch_all_sentiment_sources(
     ticker = ticker.upper().strip()
 
     results = await asyncio.gather(
-        _fetch_reddit(ticker),
+        _fetch_reddit(ticker, company_name=company_name),
         _fetch_yahoo_news(ticker, company_name=company_name),
-        _fetch_marketaux(ticker, url_filter_func=url_filter_func, skip_full_text=skip_full_text),
+        _fetch_marketaux(
+            ticker,
+            url_filter_func=url_filter_func,
+            skip_full_text=skip_full_text,
+            company_name=company_name,
+        ),
+        # Twitter is searched by cashtag ($AAPL), which is unambiguous, so it
+        # needs no name filter.
         _fetch_twitter(ticker),
         return_exceptions=True,
     )

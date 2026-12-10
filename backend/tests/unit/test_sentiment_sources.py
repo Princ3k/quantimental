@@ -35,6 +35,10 @@ def _clear_source_caches():
     """
     fetcher._reddit_cache.clear()
     fetcher._yahoo_cache.clear()
+    # MarketAux included. It was missing, and the moment a test exercised
+    # that cache it handed its feed to the next test asking for the same
+    # ticker — the exact lie this fixture exists to prevent.
+    fetcher._marketaux_cache.clear()
     # The rate-limit breaker and the OAuth token are module-level, so a real
     # network call from an earlier test file (tests/api runs first) can leave
     # this module backing off before these tests even start.
@@ -882,3 +886,184 @@ class TestBothPathsShareOneRule:
             source = inspect.getsource(module)
             assert "def names_company" not in source, module.__name__
             assert "def _name_patterns" not in source, module.__name__
+
+
+def _marketaux_payload(*titles: str) -> dict:
+    return {
+        "data": [
+            {
+                "title": t,
+                "description": "",
+                "url": f"https://example.com/{i}",
+                "published_at": f"2026-12-0{i + 1}T00:00:00Z",
+                "source": "example.com",
+                "entities": [{"symbol": "UHS", "sentiment_score": 0.9, "match_score": 80}],
+            }
+            for i, t in enumerate(titles)
+        ]
+    }
+
+
+class TestMarketauxIsFilteredToo:
+    """
+    MarketAux was the half of the news pool that nothing checked.
+
+    It matters more than the article count suggests. Yahoo articles arrive
+    with ``sentiment_score`` None, so in the no-ML fallback the news score is
+    an average over MarketAux's scores alone — the unfiltered half was the
+    only half that moved the number.
+    """
+
+    @pytest.mark.asyncio
+    async def test_an_article_about_another_company_is_dropped(self, monkeypatch):
+        _patch_settings(monkeypatch, marketaux="key")
+        _patch_httpx(monkeypatch, lambda request: httpx.Response(
+            200, json=_marketaux_payload(
+                "Talkspace launches an AI mental health tool",
+                "Universal Health Services beats on revenue",
+            ),
+        ))
+
+        outcome = await fetcher._fetch_marketaux(
+            "UHS", company_name="Universal Health Services Inc."
+        )
+
+        assert [a["title"] for a in outcome.items] == [
+            "Universal Health Services beats on revenue"
+        ]
+
+    @pytest.mark.asyncio
+    async def test_the_quota_cache_is_not_company_specific(self, monkeypatch):
+        # The cache protects a 100-request daily quota, so it stores the raw
+        # feed and relevance is applied after. One fetch, two readings.
+        _patch_settings(monkeypatch, marketaux="key")
+        calls = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if "marketaux" in request.url.host:
+                calls.append(request.url)
+            return httpx.Response(200, json=_marketaux_payload(
+                "Talkspace launches an AI mental health tool",
+                "Universal Health Services beats on revenue",
+            ))
+
+        _patch_httpx(monkeypatch, handler)
+
+        first = await fetcher._fetch_marketaux("UHS", company_name="Universal Health Services")
+        second = await fetcher._fetch_marketaux("UHS", company_name=None)
+
+        assert len(calls) == 1, "the second call should have been served from cache"
+        assert len(first.items) == 1
+        # With no name to match on, nothing names the company and the feed is
+        # kept whole rather than thrown away.
+        assert len(second.items) == 2
+
+    @pytest.mark.asyncio
+    async def test_a_feed_that_names_nothing_is_still_kept(self, monkeypatch):
+        _patch_settings(monkeypatch, marketaux="key")
+        _patch_httpx(monkeypatch, lambda request: httpx.Response(
+            200, json=_marketaux_payload("Sector rallies", "Rates fall"),
+        ))
+
+        outcome = await fetcher._fetch_marketaux("UHS", company_name="Universal Health Services")
+
+        assert outcome.status == "ok"
+        assert len(outcome.items) == 2
+
+
+class TestRedditPostsThatOnlyMatchedTheSearch:
+    """
+    Reddit is searched with ``q=<ticker>`` against the investing subreddits.
+    For a ticker that is also a word the result is the subreddit's general
+    chatter, which was being counted as mentions and scored as discussion of
+    the company.
+
+    Unlike the news feeds this one does not fall back to keeping everything,
+    because the noise here is the query rather than drift at the tail of a
+    feed someone else scoped. A post containing the word "all" is not weak
+    evidence about Allstate.
+    """
+
+    def _outcome(self, *titles: str) -> SourceOutcome:
+        return SourceOutcome(
+            [{"title": t, "text": "", "source": "reddit"} for t in titles], "ok"
+        )
+
+    def test_the_word_is_not_the_company(self):
+        kept = fetcher._only_about_the_company(
+            self._outcome(
+                "Does anyone else hold all of their cash in T-bills?",
+                "ALL earnings next week, thoughts?",
+            ),
+            "ALL", "Allstate Corporation",
+        )
+
+        assert [p["title"] for p in kept.items] == ["ALL earnings next week, thoughts?"]
+
+    def test_nothing_relevant_reports_empty_rather_than_keeping_the_noise(self):
+        kept = fetcher._only_about_the_company(
+            self._outcome(
+                "What are you all buying this week?",
+                "Is it worth holding through earnings?",
+            ),
+            "ALL", "Allstate Corporation",
+        )
+
+        assert kept.items == []
+        assert kept.status == "empty"
+        assert "none mention the company" in kept.detail
+
+    def test_the_body_counts_not_just_the_title(self):
+        outcome = SourceOutcome(
+            [{"title": "Thoughts on this insurer?", "text": "Allstate looks cheap to me"}],
+            "ok",
+        )
+
+        assert fetcher._only_about_the_company(outcome, "ALL", "Allstate").count == 1
+
+    def test_a_failed_fetch_is_passed_through_untouched(self):
+        # A rate limit must not be reported as "nothing mentions the company".
+        failed = SourceOutcome([], "error", "HTTP 429")
+        assert fetcher._only_about_the_company(failed, "ALL", "Allstate") is failed
+
+
+class TestEverySourceDeepDiveReadsIsFiltered:
+    """
+    The point of all of it. DeepDive is the only live caller that supplies a
+    company name, and it reaches the fetchers through
+    fetch_all_sentiment_sources — so this is where an unfiltered source would
+    show up.
+    """
+
+    @pytest.mark.asyncio
+    async def test_the_company_name_reaches_every_source_that_needs_it(self, monkeypatch):
+        got: dict[str, object] = {}
+
+        async def fake_reddit(ticker, limit=25, company_name=None):
+            got["reddit"] = company_name
+            return SourceOutcome([], "empty")
+
+        async def fake_yahoo(ticker, company_name=None, limit=15):
+            got["yahoo"] = company_name
+            return SourceOutcome([], "empty")
+
+        async def fake_marketaux(ticker, limit=10, url_filter_func=None,
+                                 skip_full_text=False, company_name=None):
+            got["marketaux"] = company_name
+            return SourceOutcome([], "empty")
+
+        async def fake_twitter(ticker, limit=20):
+            got["twitter"] = "searched by cashtag"
+            return SourceOutcome([], "empty")
+
+        monkeypatch.setattr(fetcher, "_fetch_reddit", fake_reddit)
+        monkeypatch.setattr(fetcher, "_fetch_yahoo_news", fake_yahoo)
+        monkeypatch.setattr(fetcher, "_fetch_marketaux", fake_marketaux)
+        monkeypatch.setattr(fetcher, "_fetch_twitter", fake_twitter)
+
+        await fetcher.fetch_all_sentiment_sources("UHS", company_name="Universal Health Services")
+
+        assert got["reddit"] == "Universal Health Services"
+        assert got["yahoo"] == "Universal Health Services"
+        assert got["marketaux"] == "Universal Health Services"
+        assert got["twitter"] == "searched by cashtag"
