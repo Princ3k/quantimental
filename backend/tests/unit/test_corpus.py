@@ -528,6 +528,17 @@ class TestWritingTheSentence:
             ("x" * 300, "too_long"),
             ("The stock is poised to recover.", "predictive_language_rejected"),
             ("Shares fell because of the resignation.", "causal_language_rejected"),
+            # Refusals in the model's own words. The token test alone let the
+            # first of these onto the live Keysight page on 2026-12-08.
+            ("The supplied headlines do not mention Keysight Technologies (KEYS) "
+             "or describe any news coverage about the company.", "model_declined"),
+            ("The provided material does not describe what the coverage was about.",
+             "model_declined"),
+            ("There is no information about this company in the headlines.",
+             "model_declined"),
+            ("Insufficient information to describe the coverage.", "model_declined"),
+            ("The cause of the move cannot be determined from these documents.",
+             "model_declined"),
         ],
     )
     def test_a_reply_that_breaks_the_rules_is_replaced_by_the_template(self, reply, reason):
@@ -553,6 +564,45 @@ class TestWritingTheSentence:
         result = writer.explain(self.context())
         assert result["source"] == "template"
         assert "429" in result["reason"]
+
+    def test_a_refusal_in_prose_does_not_reach_a_reader(self):
+        # The Keysight row, verbatim from public/snapshot.json for 2026-12-08.
+        # The model declined for the right reason — its headline was about HYCU
+        # and matched on the words "API Keys" — but said so in prose, so the
+        # token test passed it and the prompt's own vocabulary was published.
+        writer = GroundedWriter()
+        writer._client = _FakeGroq(
+            "The supplied headlines do not mention Keysight Technologies (KEYS) "
+            "or describe any news coverage about the company."
+        )
+        result = writer.explain(self.context())
+        assert result["reason"] == "model_declined"
+        assert "supplied headlines" not in result["text"]
+
+    @pytest.mark.parametrize(
+        "reply",
+        [
+            # A published sentence refers to the company, never to the material
+            # it was written from — but it may quote a document that itself
+            # says something was not the case, and that must still publish.
+            "Reuters reported the resignation of the chief executive.",
+            # A document's own denial, which must still publish. Note that the
+            # longer 8-K formula — "not due to any disagreement" — is rejected
+            # by looks_causal instead, on the bare substring "due to". That is
+            # a pre-existing false positive in the causal guard, not a refusal.
+            "The company disclosed that the retirement followed no disagreement "
+            "over its operations, policies or practices.",
+            "MT Newswires reported that Deutsche Bank cut its price target on "
+            "LyondellBasell Industries to $60 from $70 while maintaining a Hold "
+            "rating.",
+            "The company disclosed in an 8-K that it amended its credit "
+            "agreement to increase revolving commitments by $500 million.",
+        ],
+    )
+    def test_a_real_description_is_not_mistaken_for_a_refusal(self, reply):
+        writer = GroundedWriter()
+        writer._client = _FakeGroq(reply)
+        assert writer.explain(self.context())["source"] == "llm"
 
     def test_a_failure_reason_does_not_echo_a_credential(self):
         writer = GroundedWriter()

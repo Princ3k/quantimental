@@ -291,14 +291,27 @@ class TestWhatTheSiteActuallyPublished:
                         "heading into"):
             assert not any(phrase in carrier for phrase in known), carrier
 
-    def test_a_refusal_in_the_models_own_words_slips_the_guard(self):
-        # `_rejection` tests for the literal token. This reply declined in
-        # prose, so the machinery's own voice went out to a reader.
+    def test_the_refusal_that_leaked_is_now_caught(self):
+        # It reached the live Keysight page because `_rejection` only tested for
+        # the literal token and this reply declined in prose. `_declines` closes
+        # that, so the sentence quoted in published.py would now be replaced by
+        # the template. The quote stays as the record of what was served.
         from app.services.corpus.grounded import GroundedWriter
 
         leaked = published.LEAKED_REFUSALS[0]
-        assert GroundedWriter._rejection(leaked.sentence) is None
+        assert GroundedWriter._rejection(leaked.sentence) == "model_declined"
         assert "do not mention" in leaked.sentence
+
+    def test_closing_the_leak_did_not_catch_the_other_published_sentences(self):
+        # The guard keys on a sentence referring to its own inputs. Checked
+        # against the 15 other real published sentences, which are the best
+        # false-positive corpus available: none of them is a refusal.
+        from app.services.corpus.grounded import GroundedWriter
+
+        others = [e for e in published.ALL if e.failure != published.LEAKED_REFUSAL]
+        assert len(others) == 15
+        for entry in others:
+            assert GroundedWriter._rejection(entry.sentence) != "model_declined", entry.ticker
 
     def test_a_wrong_company_sentence_would_pass_the_faithfulness_grader(self):
         # Worth stating plainly: these are faithful to the brief they were
