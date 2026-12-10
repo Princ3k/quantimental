@@ -71,6 +71,42 @@ Bad: Shares are likely to stay volatile while the search for a successor runs.""
 # as prose, so it never reaches a reader.
 INSUFFICIENT = "INSUFFICIENT"
 
+# A refusal in the model's own words rather than the token it was asked for.
+#
+# This is not hypothetical tidying. On 2026-12-08 the Keysight row published
+# "The supplied headlines do not mention Keysight Technologies (KEYS) or
+# describe any news coverage about the company." The model was right — its
+# headline was about HYCU and had matched on the words "API Keys" — and it
+# declined for exactly the reason the prompt gives. It just declined in prose,
+# so the token test saw ordinary text and a sentence about the prompt's own
+# inputs went out to a reader.
+#
+# What these all have in common is that the sentence is talking about the
+# material it was handed instead of about the company. A published sentence has
+# no business referring to its own inputs, so the meta-reference is the signal
+# and it is a safer one than trying to enumerate ways of saying "I don't know".
+_META_REFERENCES = (
+    "supplied headline", "supplied material", "supplied filing",
+    "supplied text", "provided headline", "provided material",
+    "the supplied", "the provided", "the context provided",
+    "no headlines", "do not mention", "does not mention",
+    "do not describe", "does not describe", "do not provide",
+    "does not provide", "no information about", "cannot determine",
+    "cannot be determined", "unable to determine",
+)
+
+
+def _declines(text: str) -> bool:
+    """
+    True when the reply is a refusal wearing prose.
+
+    `INSUFFICIENT` already catches the token it was asked for, and catches
+    "insufficient information" with it, since the test is a substring of the
+    uppercased reply.
+    """
+    lowered = (text or "").lower()
+    return any(marker in lowered for marker in _META_REFERENCES)
+
 # Separators publishers use before their own name in a title.
 _BYLINE_SEPARATORS = ("-", "–", "—", "|", "·")
 
@@ -236,7 +272,7 @@ class GroundedWriter:
         """Why this reply must not be published, or None if it may be."""
         if not text:
             return "empty_response"
-        if INSUFFICIENT in text.upper():
+        if INSUFFICIENT in text.upper() or _declines(text):
             return "model_declined"
         if len(text) > MAX_CHARS:
             return "too_long"

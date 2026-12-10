@@ -528,6 +528,17 @@ class TestWritingTheSentence:
             ("x" * 300, "too_long"),
             ("The stock is poised to recover.", "predictive_language_rejected"),
             ("Shares fell because of the resignation.", "causal_language_rejected"),
+            # Refusals in the model's own words. The token test alone let the
+            # first of these onto the live Keysight page on 2026-12-08.
+            ("The supplied headlines do not mention Keysight Technologies (KEYS) "
+             "or describe any news coverage about the company.", "model_declined"),
+            ("The provided material does not describe what the coverage was about.",
+             "model_declined"),
+            ("There is no information about this company in the headlines.",
+             "model_declined"),
+            ("Insufficient information to describe the coverage.", "model_declined"),
+            ("The cause of the move cannot be determined from these documents.",
+             "model_declined"),
         ],
     )
     def test_a_reply_that_breaks_the_rules_is_replaced_by_the_template(self, reply, reason):
@@ -553,6 +564,45 @@ class TestWritingTheSentence:
         result = writer.explain(self.context())
         assert result["source"] == "template"
         assert "429" in result["reason"]
+
+    def test_a_refusal_in_prose_does_not_reach_a_reader(self):
+        # The Keysight row, verbatim from public/snapshot.json for 2026-12-08.
+        # The model declined for the right reason — its headline was about HYCU
+        # and matched on the words "API Keys" — but said so in prose, so the
+        # token test passed it and the prompt's own vocabulary was published.
+        writer = GroundedWriter()
+        writer._client = _FakeGroq(
+            "The supplied headlines do not mention Keysight Technologies (KEYS) "
+            "or describe any news coverage about the company."
+        )
+        result = writer.explain(self.context())
+        assert result["reason"] == "model_declined"
+        assert "supplied headlines" not in result["text"]
+
+    @pytest.mark.parametrize(
+        "reply",
+        [
+            # A published sentence refers to the company, never to the material
+            # it was written from — but it may quote a document that itself
+            # says something was not the case, and that must still publish.
+            "Reuters reported the resignation of the chief executive.",
+            # A document's own denial, which must still publish. Note that the
+            # longer 8-K formula — "not due to any disagreement" — is rejected
+            # by looks_causal instead, on the bare substring "due to". That is
+            # a pre-existing false positive in the causal guard, not a refusal.
+            "The company disclosed that the retirement followed no disagreement "
+            "over its operations, policies or practices.",
+            "MT Newswires reported that Deutsche Bank cut its price target on "
+            "LyondellBasell Industries to $60 from $70 while maintaining a Hold "
+            "rating.",
+            "The company disclosed in an 8-K that it amended its credit "
+            "agreement to increase revolving commitments by $500 million.",
+        ],
+    )
+    def test_a_real_description_is_not_mistaken_for_a_refusal(self, reply):
+        writer = GroundedWriter()
+        writer._client = _FakeGroq(reply)
+        assert writer.explain(self.context())["source"] == "llm"
 
     def test_a_failure_reason_does_not_echo_a_credential(self):
         writer = GroundedWriter()
@@ -588,3 +638,134 @@ class _FakeGroq:
             choices = [Choice()]
 
         return Completion()
+
+
+class TestTheCausalRuleAfterTheLivePostMortem:
+    """
+    The six sentences that reached readers on 2026-12-08, and the cost of
+    catching them.
+
+    Every one asserted a mechanism and passed the guard, because no single
+    substring in CAUSAL_PHRASES matched. The words doing the work — after,
+    following, despite, amid, impact on — are ordinary English that appears in
+    headlines quoted verbatim, so they count only alongside a market move, and
+    only outside quotation marks.
+    """
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "GuruFocus reported that Vertiv shares fell 8.76% after JPMorgan "
+            "lowered its price target to $233 citing doubts about AI capital "
+            "expenditure.",
+            "Reuters reported that Synopsys shares rose following a Q4 earnings beat.",
+            "Barron's reported that Casey's stock rally stalled despite solid earnings.",
+            "Simply Wall St. reported on Monster Beverage's earnings beat and its "
+            "impact on investors.",
+            "Reuters reported that Charter Communications joined a telco rally amid "
+            "heated merger buzz.",
+            "The company disclosed a sharp decline in its November STAX score amid "
+            "investor caution.",
+        ],
+    )
+    def test_the_sentences_that_reached_readers_are_now_caught(self, text):
+        assert looks_causal(text)
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            # A connective with no market move is ordinary prose about events.
+            "Reuters reported the resignation of the chief executive after a board review.",
+            "The company disclosed a leadership change amid a wider reorganisation.",
+            # A move with no connective is the price line, which is fine.
+            "Coverage centred on the quarterly results, and the shares were among "
+            "the session's most active.",
+            # The three real sentences from 2026-12-08 that were sound.
+            "MT Newswires reported that Deutsche Bank cut its price target on "
+            "LyondellBasell Industries to $60 from $70 while maintaining a Hold rating.",
+            "The company disclosed in an 8-K that it amended its credit agreement to "
+            "increase revolving commitments by $500 million.",
+        ],
+    )
+    def test_description_is_not_caught_by_the_pair_rule(self, text):
+        assert not looks_causal(text)
+
+    def test_a_publishers_causal_headline_may_still_be_quoted(self):
+        # The prompt asks for exactly this: attribute the claim, do not state it
+        # in your own voice. Applied to the whole string the pair rule rejected
+        # 16 of 512 template sentences built from real headlines, every one a
+        # properly attributed quotation.
+        assert not looks_causal(
+            "MT Newswires reported: “Akamai Technologies Shares Rise After HSBC Upgrade”."
+        )
+        assert not looks_causal(
+            "Trefis reported: “Can Autodesk Stock Rally 50% After This Dip?”."
+        )
+
+    def test_a_cause_outside_the_quotation_is_still_the_writers_own(self):
+        assert looks_causal(
+            "MT Newswires reported: “Akamai Technologies Shares Rise After HSBC "
+            "Upgrade”, and the shares fell after the downgrade landed."
+        )
+
+    def test_an_unclosed_quotation_does_not_hide_a_claim(self):
+        # The Synopsys reply hit the token ceiling mid-quote, so its quotation
+        # never closed. Stripping balanced pairs only means the text stays.
+        assert looks_causal(
+            "Reuters reported that Synopsys shares rose following a Q4 earnings "
+            "beat, with the CEO describing fiscal 2026 as marking the \"emergence"
+        )
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            # Noting that earlier coverage existed is what the prompt asks for
+            # — "the second such departure this year" has to be sayable — and
+            # the first version of the pair rule withheld all three of these
+            # from the live site. None claims anything caused anything.
+            "Stocktwits reported that Lululemon's CEO admitted its icons had "
+            "become stale and outlined a \"fast-track model\" to reverse a "
+            "product slump, following Michael Burry's earlier questioning of "
+            "the company's long-term prospects.",
+            "Motley Fool reported on the slump in Super Micro Computer stock, "
+            "following prior coverage of a claim that Nvidia blocked some of "
+            "the company's deals.",
+            "Motley Fool reported that Usana Health Services stock rose nearly "
+            "14%, following earlier coverage of an $180 million windfall from "
+            "the Built Brands sale.",
+        ],
+    )
+    def test_sequencing_earlier_coverage_is_not_a_causal_claim(self, text):
+        assert not looks_causal(text)
+
+    def test_a_cause_survives_a_harmless_sequencing_clause(self):
+        # The Vertiv sentence did both: a real causal claim, and a harmless
+        # "following an earlier IBD article". Every occurrence is checked, so
+        # the exemption on one cannot excuse the other.
+        assert looks_causal(
+            "GuruFocus reported that Vertiv shares fell 8.76% after JPMorgan "
+            "lowered its price target to $233, following an earlier IBD article "
+            "on the company's role in the AI stack."
+        )
+
+    def test_the_exemption_does_not_reach_the_other_connectives(self):
+        # Monster Beverage's "its impact on investors" is followed two clauses
+        # later by "a prior article". Extending the exemption past after and
+        # following would have cancelled a genuine catch.
+        assert looks_causal(
+            "Simply Wall St. reported on Monster Beverage's earnings beat and "
+            "its impact on investors, following a prior article questioning if "
+            "the stock was already priced for its cash flow story."
+        )
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "The deal sets up a stronger fourth quarter.",
+            "The appointment sets the stage for a turnaround.",
+            "The agreement positions the company for the AI build-out.",
+            "The company is on track to complete the offering.",
+        ],
+    )
+    def test_the_added_forecasts_are_caught(self, text):
+        assert looks_predictive(text)

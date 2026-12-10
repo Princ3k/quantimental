@@ -714,3 +714,51 @@ class TestWordsTwoCompaniesShare:
         assert names_company(
             "Morgan Stanley sees the index at 8,700", "MS", "Morgan Stanley"
         ) is True
+
+
+class TestTheMismatchesThatReachedReadersOn20261208:
+    """
+    The five wrong-company headlines found in `public/snapshot.json` itself.
+
+    They are not hypotheticals and they are not the ones this filter was
+    designed against: these came from reading the 25 sentences the site
+    published that session, where the writer had faithfully described whichever
+    company the headline was actually about. Pinned here so the shared matcher
+    keeps answering for the cases that were already served to a reader.
+    """
+
+    def test_another_companys_story_does_not_name_this_company(self):
+        for ticker, company, headline in (
+            # A Hershey page describing Usana Health Services.
+            ("HSY", "Hershey Company (The)",
+             "Why Usana Health Services Stock Zoomed Almost 14% Higher Today"),
+            # A FactSet page describing Barnes & Noble — and the sentence said
+            # "the company disclosed an increase in its dividend", which makes
+            # Barnes & Noble's dividend read as FactSet's.
+            ("FDS", "FactSet",
+             "Barnes & Noble Fiscal Q2 Earnings, Revenue Rise; Ups Dividend"),
+            # "Oil-Dri" against "Darden Restaurants": no shared word, and the
+            # hyphen must not be read as one.
+            ("DRI", "Darden Restaurants",
+             "Oil-Dri: 3 Key Takeaways for Long-Term Investors"),
+            # An Intuit page about Palo Alto, CrowdStrike and Avalara.
+            ("INTU", "Intuit",
+             "Michael Burry Follows Through On His Plan To Short PANW, CRWD "
+             "Amid Cybersecurity Rally, While Going Long On Retail Plays"),
+            # The one the model caught and the guard did not: it matched on the
+            # words "API Keys" and is about HYCU.
+            ("KEYS", "Keysight Technologies",
+             "Can Your AI Agents Reach Secrets, API Keys or PHI? HYCU aiR "
+             "Intelligence Now Shows You"),
+        ):
+            assert not names_company(headline, ticker, company), ticker
+
+    def test_the_companys_own_story_still_counts(self):
+        # The same session's Vertiv row, which was correctly attributed. The
+        # filter has to leave it alone.
+        assert names_company(
+            "Vertiv Stocks Drop 8.76% as JPMorgan Trims Target to $233 on AI "
+            "Capex Doubts",
+            "VRT",
+            "Vertiv",
+        )
