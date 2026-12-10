@@ -1071,15 +1071,16 @@ class TestEverySourceDeepDiveReadsIsFiltered:
 
 class TestWhatMarketauxItselfSaysTheArticleIsAbout:
     """
-    MarketAux tags every entity it finds with a match_score, and per mention
-    reports whether it was found in the title or the body. Both were being
-    captured and thrown away.
+    MarketAux reports, per mention, whether it found an entity in the title
+    or in the body. A company named in the title is what the article is
+    about — categorical, so no threshold and no scale are needed.
 
-    Nothing here compares match_score against a constant. MarketAux documents
-    it only as "the overall strength of the matching for the identified
-    entity" and states no range; the values in its own examples run from 12.13
-    to 82.04. So the comparisons are ratios inside a single article, which
-    need no scale, and the numbers below are the documented examples.
+    The match_score ratio that used to sit beside this is gone. It compared
+    our symbol against the leading *other* company in the article, which was
+    correct in principle and never fired: `filter_entities=true` means the
+    response almost never carries another company. Production counted it at
+    zero on every fetch. The numbers below are MarketAux's own documented
+    examples, kept to show scores are present and still decide nothing.
     """
 
     def _article(self, *entities: dict) -> dict:
@@ -1094,70 +1095,70 @@ class TestWhatMarketauxItselfSaysTheArticleIsAbout:
     def test_an_entity_found_in_the_title_is_what_the_article_is_about(self):
         # 34.292408 with highlighted_in "title" is MarketAux's own AMZN example.
         article = self._article(self._entity("AMZN", 34.292408, in_title=True))
-        article["entity_match"] = fetcher._entity_standing(article, "AMZN")
+        article["named_in_title"] = fetcher._named_in_title(article, "AMZN")
 
         assert fetcher._marketaux_vouches_for_it(article) is True
 
-    def test_a_passing_mention_in_an_article_led_by_someone_else(self):
-        # Ours at 12.13 against a leader at 82.04 — both documented values.
+    def test_a_body_mention_is_not_enough(self):
+        article = self._article(self._entity("AMZN", 34.292408))
+        article["entities"][0]["highlights"] = [
+            {"highlighted_in": "main_text", "highlight": "..."}
+        ]
+        article["named_in_title"] = fetcher._named_in_title(article, "AMZN")
+
+        assert fetcher._marketaux_vouches_for_it(article) is False
+
+    def test_a_high_score_alone_does_not_vouch(self):
+        # The trap the ratio was removed over. filter_entities=true means our
+        # symbol is usually the only entity listed, so any comparison against
+        # "the highest score present" compares it to itself and vouches for
+        # everything — disabling the name filter instead of adding to it.
+        # A score, however large, now decides nothing on its own.
+        article = self._article(self._entity("UHS", 82.04055))
+        article["named_in_title"] = fetcher._named_in_title(article, "UHS")
+
+        assert fetcher._marketaux_vouches_for_it(article) is False
+
+    def test_another_companys_title_mention_is_not_ours(self):
+        # The flag has to be read off our own entity, not any entity.
         article = self._article(
+            self._entity("ETHUSD", 65.22654, in_title=True),
             self._entity("TSLA", 12.133104),
-            self._entity("BTCUSD", 82.04055),
         )
-        article["entity_match"] = fetcher._entity_standing(article, "TSLA")
+        article["named_in_title"] = fetcher._named_in_title(article, "TSLA")
 
         assert fetcher._marketaux_vouches_for_it(article) is False
 
-    def test_being_the_leading_entity_is_enough(self):
-        article = self._article(
-            self._entity("TSLA", 17.491323),
-            self._entity("AMZN", 12.133104),
-        )
-        article["entity_match"] = fetcher._entity_standing(article, "TSLA")
-
-        assert fetcher._marketaux_vouches_for_it(article) is True
-
-    def test_being_the_only_entity_listed_proves_nothing(self):
-        # The trap. We send filter_entities=true, so MarketAux returns only
-        # the entities matching the query — our symbol, alone, on almost every
-        # article. Comparing its score to the highest score present would
-        # compare it to itself and vouch for everything, which would disable
-        # the name filter instead of adding to it.
-        article = self._article(self._entity("UHS", 80.0))
-        article["entity_match"] = fetcher._entity_standing(article, "UHS")
-
-        assert article["entity_match"]["rival_lead"] == 0.0
-        assert fetcher._marketaux_vouches_for_it(article) is False
-
-    def test_the_standing_reads_rivals_listed_before_our_symbol(self):
+    def test_our_symbol_is_found_wherever_it_is_listed(self):
         # The sentiment lookup beside this one breaks out of its loop on
-        # finding our symbol, so anything after it is never seen. The rival
-        # lead has to be measured across all of them.
+        # finding our symbol; this must not depend on position.
         article = self._article(
             self._entity("ETHUSD", 65.22654),
-            self._entity("TSLA", 12.133104),
+            self._entity("TSLA", 12.133104, in_title=True),
         )
 
-        standing = fetcher._entity_standing(article, "TSLA")
+        assert fetcher._named_in_title(article, "TSLA") is True
 
-        assert standing["score"] == 12.133104
-        assert standing["rival_lead"] == 65.22654
-
-    def test_missing_or_unparseable_scores_do_not_vouch_or_crash(self):
+    def test_junk_entities_do_not_vouch_or_crash(self):
         for entities in (
-            [{"symbol": "UHS"}, {"symbol": "X", "match_score": 50.0}],
-            [{"symbol": "UHS", "match_score": None}, {"symbol": "X", "match_score": 50.0}],
-            [{"symbol": "UHS", "match_score": "nope"}, {"symbol": "X", "match_score": 50.0}],
+            [{"symbol": "UHS"}],
+            [{"symbol": "UHS", "highlights": None}],
+            [{"symbol": "UHS", "highlights": ["not a dict"]}],
             ["this is not an entity at all"],
             [],
         ):
             article = {"title": "", "description": "", "entities": entities}
-            article["entity_match"] = fetcher._entity_standing(article, "UHS")
+            article["named_in_title"] = fetcher._named_in_title(article, "UHS")
             assert fetcher._marketaux_vouches_for_it(article) is False, entities
 
     def test_an_article_cached_before_this_existed_still_works(self):
-        # Entries persisted by the previous version carry no entity_match.
+        # Entries persisted by an older build carry no flag — including the
+        # ones on the volume right now, written with the old entity_match
+        # shape. They read False and the name rule carries the filter alone.
         assert fetcher._marketaux_vouches_for_it({"title": "x", "description": ""}) is False
+        assert fetcher._marketaux_vouches_for_it(
+            {"title": "x", "entity_match": {"score": 80.0, "in_title": True}}
+        ) is False
 
 
 class TestTheProviderRescuesWhatTheNameRuleMisses:
@@ -1221,23 +1222,23 @@ class TestTheProviderSignalIsObservable:
     """
     Whether the title signal fires in production cannot be checked from here,
     so the one place that applies it says what it did. A line reading
-    "provider vouched 0" across every ticker is how we would learn that
+    "0 vouched for" across every ticker is how we would learn that
     `filter_entities=true` suppresses `highlights`.
     """
 
-    def test_the_log_says_which_signal_spoke(self, caplog):
+    def test_the_log_says_how_many_the_provider_vouched_for(self, caplog):
         articles = [
             {
                 "title": "iPhone maker cuts orders", "description": "",
-                "entity_match": {"score": 41.5, "rival_lead": 0.0, "in_title": True},
+                "named_in_title": True,
             },
             {
                 "title": "Apple lifts guidance", "description": "",
-                "entity_match": {"score": 30.0, "rival_lead": 0.0, "in_title": False},
+                "named_in_title": False,
             },
             {
                 "title": "Samsung lifts memory guidance", "description": "",
-                "entity_match": {"score": 4.0, "rival_lead": 60.0, "in_title": False},
+                "named_in_title": False,
             },
         ]
 
@@ -1245,21 +1246,22 @@ class TestTheProviderSignalIsObservable:
             kept = fetcher._marketaux_relevant(articles, "AAPL", "Apple Inc.")
 
         assert len(kept) == 2
-        line = next(r.getMessage() for r in caplog.records if "MarketAux relevance" in r.getMessage())
+        line = next(
+            r.getMessage() for r in caplog.records if "MarketAux relevance" in r.getMessage()
+        )
         assert "kept 2 of 3" in line
-        assert "provider vouched 1" in line
-        assert "1 by a title mention" in line
-        assert "1 article(s) listed another company" in line
+        assert "1 vouched for by a title mention" in line
 
     def test_a_feed_the_provider_never_vouches_for_is_visible_as_zero(self, caplog):
         # What a suppressed `highlights` field would look like in the log.
         articles = [
-            {"title": "Apple lifts guidance", "description": "",
-             "entity_match": {"score": 30.0, "rival_lead": 0.0, "in_title": False}},
+            {"title": "Apple lifts guidance", "description": "", "named_in_title": False},
         ]
 
         with caplog.at_level("INFO"):
             fetcher._marketaux_relevant(articles, "AAPL", "Apple Inc.")
 
-        line = next(r.getMessage() for r in caplog.records if "MarketAux relevance" in r.getMessage())
-        assert "provider vouched 0" in line
+        line = next(
+            r.getMessage() for r in caplog.records if "MarketAux relevance" in r.getMessage()
+        )
+        assert "0 vouched for" in line

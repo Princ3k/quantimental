@@ -158,25 +158,6 @@ MARKETAUX_QUOTA_MESSAGE = (
     "MarketAux daily quota is spent; not asking again until it resets at UTC midnight"
 )
 
-# How much of the leading *other* company's match_score our symbol has to
-# carry before MarketAux counts as vouching for the article being about it.
-#
-# A share, not a threshold. MarketAux documents match_score only as "the
-# overall strength of the matching for the identified entity" and gives no
-# range; the values in its own examples run from 12.13 to 82.04. So an
-# absolute cutoff would be a number I made up. A ratio against another entity
-# in the same article needs no scale: at a half it says "this company is one
-# of the ones the article is about", and an article led by someone else at
-# twice our score is one we are incidental to.
-#
-# Against *another* entity specifically, because we send
-# `filter_entities=true`, which asks MarketAux to return only the entities
-# matching the query. So the usual response lists our symbol and nothing
-# else, and comparing it to the highest score present would compare it to
-# itself — true for every article ever returned, which would quietly disable
-# the name filter rather than adding to it.
-MARKETAUX_LEAD_SHARE = 0.5
-
 # Content Fetching configuration
 MAX_ARTICLE_LENGTH = 5000  # Truncate articles longer than this
 
@@ -631,43 +612,33 @@ def _normalise_yahoo_article(raw: dict) -> Optional[dict]:
     }
 
 
-def _entity_standing(article: dict, ticker: str) -> dict:
+def _named_in_title(article: dict, ticker: str) -> bool:
     """
-    Where MarketAux placed our symbol among the companies it found.
+    Whether MarketAux found our symbol in the article's own title.
 
-    Three things come back. ``in_title`` is categorical and needs no scale:
-    MarketAux reports, per mention, whether it found the entity in the title
-    or the body, and a company named in the title is what the article is
-    about. ``score`` is our symbol's match_score, and ``rival_lead`` is the
-    highest score among the *other* companies in the article — which is what
-    tells "one of the companies this is about" from "mentioned in passing".
+    MarketAux reports, per mention, whether it matched the entity in the
+    title or in the body. A company named in the title is what the article
+    is about, and that is categorical — it needs no threshold and no scale.
 
-    ``rival_lead`` is 0 when MarketAux listed no other company, which is the
-    normal case because we ask it to filter entities to our query. A zero
-    there means "no comparison available", not "our symbol dominates".
+    There was a second signal here: our symbol's match_score as a share of
+    the highest-scoring *other* company in the article. It was correct in
+    principle and dead in practice. We send `filter_entities=true`, which
+    asks MarketAux to return only the entities matching our query, so a
+    response almost never carries another company to compare against. The
+    production log counted it: across every fetch, "0 article(s) listed
+    another company", and the ratio decided nothing. Removed rather than
+    kept as decoration — if `filter_entities` ever goes away, this is the
+    place to put it back.
     """
-    score = 0.0
-    rival_lead = 0.0
-    in_title = False
-
     for entity in article.get("entities") or []:
         if not isinstance(entity, dict):
             continue
-        try:
-            value = float(entity.get("match_score") or 0.0)
-        except (TypeError, ValueError):
-            value = 0.0
-
         if (entity.get("symbol") or "").upper() == ticker:
-            score = value
-            in_title = any(
+            return any(
                 isinstance(h, dict) and (h.get("highlighted_in") or "") == "title"
                 for h in (entity.get("highlights") or [])
             )
-        else:
-            rival_lead = max(rival_lead, value)
-
-    return {"score": score, "rival_lead": rival_lead, "in_title": in_title}
+    return False
 
 
 def _marketaux_vouches_for_it(article: dict) -> bool:
@@ -683,55 +654,40 @@ def _marketaux_vouches_for_it(article: dict) -> bool:
     contradicting it. There is nothing for a veto to catch and it could only
     throw away real coverage.
 
-    In practice the title signal is the one that fires, since `filter_entities`
-    leaves most responses with no other company to compare against. The ratio
-    is kept because it is correct when one is there.
+    Reads the flag recorded when the article was built. An entry cached by an
+    older build has no flag, so it reads False and the name rule carries the
+    filter alone — the same thing that happens when MarketAux returns no
+    highlights.
     """
-    standing = article.get("entity_match") or {}
-
-    if standing.get("in_title"):
-        return True
-
-    score = standing.get("score") or 0.0
-    rival_lead = standing.get("rival_lead") or 0.0
-    if not rival_lead:
-        return False
-
-    return score >= MARKETAUX_LEAD_SHARE * rival_lead
+    return bool(article.get("named_in_title"))
 
 
 def _marketaux_relevant(
     articles: list[dict], ticker: str, company_name: Optional[str]
 ) -> list[dict]:
     """
-    Apply both relevance signals to a MarketAux feed, and record which spoke.
+    Apply the name rule and the provider's title signal to a MarketAux feed.
 
-    The counts are logged because the title signal is the one part of this
-    that cannot be checked from a developer machine. Whether MarketAux still
+    The count is logged because the title signal is the one part of this that
+    cannot be checked from a developer machine. Whether MarketAux still
     returns `highlights` when we send `filter_entities=true` is undocumented,
-    and if it does not, `in_title` is simply never true: the name rule carries
-    the filter alone and nothing fails loudly. "provider vouched 0" in the log
-    is what that looks like, and it is the difference between this signal
-    working and quietly doing nothing.
+    and if it stopped, nothing would fail loudly — the flag would simply
+    never be true and the name rule would carry the filter alone. A standing
+    "0 vouched for" in the log is what that looks like, and it is the
+    difference between this signal working and quietly doing nothing. It is
+    also how the match_score ratio that used to live here was found to be
+    dead, and then removed.
     """
     kept = _filter_relevant(
         articles, ticker, company_name, also=_marketaux_vouches_for_it
     )
 
-    vouched = [a for a in kept if _marketaux_vouches_for_it(a)]
-    by_title = sum(
-        1 for a in vouched if (a.get("entity_match") or {}).get("in_title")
-    )
-    comparable = sum(
-        1 for a in articles if (a.get("entity_match") or {}).get("rival_lead")
-    )
+    vouched = sum(1 for a in kept if _marketaux_vouches_for_it(a))
 
     logger.info(
-        "MarketAux relevance for %s: kept %d of %d; provider vouched %d "
-        "(%d by a title mention, %d by score); %d article(s) listed another "
-        "company to compare against",
-        ticker, len(kept), len(articles), len(vouched),
-        by_title, len(vouched) - by_title, comparable,
+        "MarketAux relevance for %s: kept %d of %d; "
+        "%d vouched for by a title mention from the provider",
+        ticker, len(kept), len(articles), vouched,
     )
     return kept
 
@@ -985,8 +941,6 @@ async def _fetch_marketaux(
                         ticker_relevance = entity.get("match_score", 0)
                         break
 
-                standing = _entity_standing(article, ticker)
-
                 return {
                     "source": "marketaux",
                     "news_source": article.get("source", ""),
@@ -997,9 +951,9 @@ async def _fetch_marketaux(
                     "published_at": article.get("published_at", ""),
                     "sentiment_score": ticker_sentiment,
                     "relevance_score": ticker_relevance,
-                    # Our symbol's standing among the entities MarketAux
-                    # found, carried so the relevance filter can read it.
-                    "entity_match": standing,
+                    # Whether MarketAux matched our symbol in the title,
+                    # carried so the relevance filter can read it.
+                    "named_in_title": _named_in_title(article, ticker),
                     "keywords": article.get("keywords", "").split(",") if article.get("keywords") else [],
                     "is_cached": is_cached,
                     "entities": [
