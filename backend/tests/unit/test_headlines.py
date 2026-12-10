@@ -22,7 +22,11 @@ import pytest
 
 from app.services.scan import headline_store
 from app.services.scan import attention_service as service_mod
-from app.services.scan.attention_service import _article_entries, measure_one
+from app.services.scan.attention_service import (
+    _article_entries,
+    measure_one,
+    names_company,
+)
 
 
 def _epoch_article(hours_ago: float, title: str, publisher: str = "Reuters") -> dict:
@@ -246,3 +250,245 @@ class TestClampedReadingsLeaveTheBaseline:
         assert arc._was_clamped("2026-11-13", arc.CLAMPED_VELOCITY) is True
         assert arc._was_clamped("2026-11-14", arc.CLAMPED_VELOCITY) is False
         assert arc._was_clamped("2026-11-13", 239.0) is False
+
+
+class TestAHeadlineHasToBeAboutTheCompany:
+    """Yahoo scopes its feed to the ticker; the tail drifts somewhere else.
+
+    Every title below is a real one from the 2026-12-08 snapshot, where taking
+    the newest headline unconditionally published a sentence about Tesla and
+    two insurers on Copart's row, and one about an unrelated ETF's
+    price-to-earnings ratio on Omnicom's.
+    """
+
+    @pytest.mark.parametrize(
+        "title, ticker, company",
+        [
+            (
+                "Elon Musk says Tesla FSD is 7x safer than humans — a long-term "
+                "risk for Progressive and Allstate",
+                "CPRT",
+                "Copart",
+            ),
+            (
+                "COWZ made free cash flow famous. What about its small-cap "
+                "sibling CALF?",
+                "OMC",
+                "Omnicom Group",
+            ),
+            (
+                "Abbott Laboratories: Medicare limits and genetic testing news",
+                "DXCM",
+                "Dexcom",
+            ),
+        ],
+        ids=["copart-got-tesla", "omnicom-got-an-etf", "dexcom-got-abbott"],
+    )
+    def test_the_published_mistakes_are_rejected(self, title, ticker, company):
+        assert names_company(title, ticker, company) is False
+
+    @pytest.mark.parametrize(
+        "title, ticker, company",
+        [
+            ("Is Cintas Stock Outperforming the Dow?", "CTAS", "Cintas"),
+            ("RBLX Stock Heads For First Annual Decline", "RBLX", "Roblox"),
+            ("Jack Henry shares up 0.9% since earnings", "JKHY", "Jack Henry & Associates"),
+            ("Michael Burry questions Lululemon's prospects", "LULU", "Lululemon Athletica"),
+            ("Why Walt Disney is betting on streaming", "DIS", "The Walt Disney Company"),
+            ("3M raises its dividend", "MMM", "3M Company"),
+        ],
+        ids=["name", "ticker-in-caps", "two-word-name", "possessive",
+             "name-not-first-word", "name-too-short-to-tokenise"],
+    )
+    def test_a_headline_about_the_company_is_kept(self, title, ticker, company):
+        assert names_company(title, ticker, company) is True
+
+    @pytest.mark.parametrize(
+        "title, ticker, company",
+        [
+            ("We looked at all the options available", "ALL", "Allstate Corp"),
+            ("It is time to rethink the market", "IT", "Gartner Inc."),
+            ("Traders piled on before the close", "ON", "ON Semiconductor"),
+        ],
+        ids=["all", "it", "on"],
+    )
+    def test_a_short_ticker_does_not_match_an_ordinary_word(
+        self, title, ticker, company
+    ):
+        # The sentiment path's equivalent check lowercases and matches
+        # substrings, which makes ALL match "all" and IT match anything.
+        # Requiring capitals is what separates a mention from spelling.
+        assert names_company(title, ticker, company) is False
+
+    def test_a_longer_word_containing_the_name_does_not_count(self):
+        # Word boundaries, not substrings.
+        assert names_company("Microsoft licensing news", "CO", "Co") is False
+
+    def test_a_foreign_listing_matches_on_its_base_symbol(self):
+        assert names_company("RACE shares climb", "RACE.MI", None) is True
+
+    def test_an_empty_title_is_never_about_anyone(self):
+        assert names_company("", "CTAS", "Cintas") is False
+
+
+class TestChoosingTheHeadline:
+    def test_the_newest_relevant_one_wins_over_a_newer_irrelevant_one(
+        self, monkeypatch
+    ):
+        monkeypatch.setattr(
+            service_mod, "_fetch_news",
+            lambda t: [
+                _epoch_article(1, "Unrelated ETF ratios explained"),
+                _epoch_article(5, "Cintas raises its outlook"),
+                _epoch_article(9, "Cintas names a new CFO"),
+            ],
+        )
+        result = measure_one("CTAS", company="Cintas")
+
+        assert result["headline"]["title"] == "Cintas raises its outlook"
+
+    def test_nothing_relevant_means_no_headline_rather_than_a_wrong_one(
+        self, monkeypatch
+    ):
+        # A row with no headline loses a line. A row with another company's
+        # headline is wrong, and the sentence written from it is wrong
+        # confidently and in detail.
+        monkeypatch.setattr(
+            service_mod, "_fetch_news",
+            lambda t: [
+                _epoch_article(1, "Elon Musk on self-driving safety"),
+                _epoch_article(5, "COWZ versus CALF"),
+            ],
+        )
+        result = measure_one("CPRT", company="Copart")
+
+        assert result is not None
+        assert result["headline"] is None
+
+    def test_the_velocity_still_counts_every_article(self, monkeypatch):
+        # Deliberate. The archive's baseline is a median of past unfiltered
+        # counts, so narrowing what counts now would not make the numbers
+        # better, it would make them incomparable with every reading already
+        # recorded.
+        monkeypatch.setattr(
+            service_mod, "_fetch_news",
+            lambda t: [
+                _epoch_article(1, "Elon Musk on self-driving safety"),
+                _epoch_article(5, "COWZ versus CALF"),
+                _epoch_article(9, "Copart posts results"),
+            ],
+        )
+        result = measure_one("CPRT", company="Copart")
+
+        assert result["articles"] == 3
+        assert result["headline"]["title"] == "Copart posts results"
+
+    def test_without_a_company_name_it_falls_back_to_the_newest(
+        self, monkeypatch
+    ):
+        # The ticker alone catches "RBLX Stock Slides" and misses "Roblox
+        # Stock Slides", so filtering on it would discard most real headlines
+        # to catch a few wrong ones.
+        monkeypatch.setattr(
+            service_mod, "_fetch_news",
+            lambda t: [_epoch_article(1, "Breaking story"), _epoch_article(5, "Older")],
+        )
+        result = measure_one("NVDA")
+
+        assert result["headline"]["title"] == "Breaking story"
+
+
+class TestTheSweepSuppliesTheNames:
+    def test_the_publish_script_passes_company_names_down(self, monkeypatch):
+        # Without this the filter silently falls back and the wrong-company
+        # headlines come straight back.
+        from scripts import publish_unusual as pu
+
+        seen: dict = {}
+
+        def fake_measure(tickers, on=None, companies=None):
+            seen["companies"] = companies
+            return {}
+
+        monkeypatch.setattr(pu, "measure_attention", fake_measure)
+        pu._record_attention(
+            [{"t": "CPRT", "n": "Copart"}, {"t": "OMC", "n": "Omnicom Group"}],
+            "2026-12-08",
+        )
+
+        assert seen["companies"] == {"CPRT": "Copart", "OMC": "Omnicom Group"}
+
+
+class TestGenericIndustryWordsAreNotEvidence:
+    """A company whose name is made of ordinary business words is the hard case.
+
+    Matching any single word of the name let a Talkspace story through as
+    Universal Health Services and a prediction-markets piece through as Cboe
+    Global Markets. Refusing those words outright would have thrown away
+    American International Group and Dollar General, whose names are generic
+    all the way through. Hence the phrase.
+    """
+
+    @pytest.mark.parametrize(
+        "title, ticker, company",
+        [
+            (
+                "Talkspace Launches Tee for Enterprise, the Clinician-Supervised "
+                "AI Mental Health Service",
+                "UHS",
+                "Universal Health Services",
+            ),
+            (
+                "How Prediction Markets Could Transform the Way Investors Trade",
+                "CBOE",
+                "Cboe Global Markets",
+            ),
+            (
+                "Global Energy Demand Hits a Record in 2026",
+                "AEP",
+                "American Electric Power",
+            ),
+        ],
+        ids=["health-and-services", "markets", "global-energy-power"],
+    )
+    def test_one_generic_word_is_not_enough(self, title, ticker, company):
+        assert names_company(title, ticker, company) is False
+
+    @pytest.mark.parametrize(
+        "title, ticker, company",
+        [
+            (
+                "Is American International Stock Underperforming the S&P 500?",
+                "AIG",
+                "American International Group",
+            ),
+            (
+                "Dollar General Plans 450 U.S. Stores in 2027 as CEO Changes",
+                "DG",
+                "Dollar General",
+            ),
+            (
+                "Illinois American Water Urges Customers to Prepare for Cold",
+                "AWK",
+                "American Water Works",
+            ),
+        ],
+        ids=["american-international", "dollar-general", "american-water"],
+    )
+    def test_the_two_word_phrase_still_identifies_the_company(
+        self, title, ticker, company
+    ):
+        assert names_company(title, ticker, company) is True
+
+    def test_punctuation_between_the_words_does_not_break_the_phrase(self):
+        # "Mettler-Toledo" and "Mettler Toledo" are the same company.
+        assert names_company(
+            "Mettler-Toledo International Stock: Analyst Ratings",
+            "MTD",
+            "Mettler Toledo",
+        ) is True
+
+    def test_a_distinctive_word_alone_is_still_enough(self):
+        # The common case, and it must not have been made stricter: most
+        # company names contain one word that belongs to nobody else.
+        assert names_company("Copart posts quarterly results", "CPRT", "Copart") is True

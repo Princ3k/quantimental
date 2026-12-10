@@ -35,6 +35,7 @@ comparable across stocks.
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -94,6 +95,113 @@ MIN_SPAN_HOURS = 0.25
 # Beyond this, coverage is so sparse that the exact figure is noise. Caps the
 # denominator so a stock with two articles a year does not dominate the low end.
 MAX_SPAN_HOURS = 24.0 * 60
+
+
+# Corporate scaffolding, dropped before a company name is matched against a
+# headline. Headlines write "Omnicom", not "Omnicom Group Inc.".
+CORPORATE_SUFFIXES = frozenset({
+    "inc", "incorporated", "corp", "corporation", "co", "company", "companies",
+    "ltd", "limited", "plc", "lp", "llc", "group", "holdings", "holding",
+    "trust", "class", "the", "and", "nv", "sa", "ag",
+})
+
+# Words that name an industry rather than a company. On their own they are not
+# evidence: "health" and "services" let a Talkspace story through as Universal
+# Health Services, "markets" let a prediction-markets piece through as Cboe
+# Global Markets, and "healthcare" let an AI-inventory report through as GE
+# HealthCare. All three were live. They still count inside a two-word phrase,
+# where "American International" does identify AIG and "Dollar General" does
+# identify Dollar General.
+GENERIC_NAME_WORDS = frozenset({
+    "american", "national", "international", "general", "global", "united",
+    "first", "standard", "universal", "health", "healthcare", "service",
+    "services", "systems", "technology", "technologies", "solutions",
+    "industries", "industrial", "energy", "financial", "finance", "capital",
+    "partners", "brands", "resources", "materials", "products", "enterprises",
+    "worldwide", "communications", "electric", "power", "water", "works",
+    "market", "markets", "information", "dollar", "public", "southern",
+    "northern", "western", "eastern", "central", "pacific", "atlantic",
+    "digital", "data", "media", "bank", "insurance", "motors", "foods",
+    "stores", "properties", "realty", "pharmaceuticals", "laboratories",
+})
+
+# A single word has to be long enough to be a name rather than a coincidence.
+MIN_DISTINCTIVE_TOKEN = 5
+
+
+def _name_tokens(company: Optional[str]) -> list[str]:
+    """A company name with the corporate scaffolding taken off."""
+    if not company:
+        return []
+    tokens = [t for t in re.split(r"[^0-9a-zA-Z]+", company.lower()) if t]
+    return [t for t in tokens if t not in CORPORATE_SUFFIXES]
+
+
+def _name_patterns(company: Optional[str]) -> list[str]:
+    """Regexes that identify this company in a headline.
+
+    Two kinds, because neither alone works. A single distinctive word finds
+    "Copart" and "Lululemon". The first two words as a phrase find the
+    companies whose every word is generic — "Dollar General", "American
+    International" — which single-word matching has to reject to avoid
+    matching every story that happens to say "general".
+    """
+    tokens = _name_tokens(company)
+    if not tokens:
+        return []
+
+    patterns = [
+        rf"\b{re.escape(t)}\b"
+        for t in tokens
+        if len(t) >= MIN_DISTINCTIVE_TOKEN and t not in GENERIC_NAME_WORDS
+    ]
+
+    if len(tokens) >= 2:
+        # Punctuation between the words varies: "Mettler-Toledo" and
+        # "Mettler Toledo" are the same company.
+        head = [re.escape(t) for t in tokens[:2]]
+        patterns.append(rf"\b{head[0]}[^0-9a-zA-Z]+{head[1]}\b")
+    elif not patterns:
+        # "3M Company" leaves one short token and nothing distinctive. Keep it
+        # rather than giving up on the name entirely.
+        patterns.append(rf"\b{re.escape(tokens[0])}\b")
+
+    return patterns
+
+
+def names_company(title: str, ticker: str, company: Optional[str] = None) -> bool:
+    """Whether a headline is actually about this company.
+
+    Yahoo scopes its feed to the ticker, but the tail drifts into general
+    market stories — which is how Copart's newest headline came to be about
+    Tesla's driver assistance and the risk to two insurers, and Omnicom's
+    about the price-to-earnings ratio of an unrelated ETF. Both published.
+
+    Two signals, either of which is enough:
+
+    * **A word from the company name**, matched on word boundaries so that
+      "Lululemon's" counts and a longer word that merely contains the name
+      does not.
+    * **The ticker in capitals.** Case matters here and the sentiment path's
+      equivalent check gets this wrong: lowercased substring matching makes
+      the ticker ALL match the word "all", IT match anything at all, and ON
+      match most things. Headlines write tickers in capitals, so requiring
+      them is what separates a real mention from an accident of spelling.
+
+    The honest limitation: a shared word still matches. A story about American
+    Tower satisfies American Express. That is a smaller error than a story
+    about another industry entirely, which is what this replaces.
+    """
+    if not title:
+        return False
+
+    for pattern in _name_patterns(company):
+        if re.search(pattern, title, re.IGNORECASE):
+            return True
+
+    # RACE.MI and SHOP.TO should still be found by RACE and SHOP.
+    base = ticker.split(".")[0].upper()
+    return bool(base) and re.search(rf"\b{re.escape(base)}\b", title) is not None
 
 
 def _parse_time(value: str) -> Optional[datetime]:
@@ -233,7 +341,11 @@ def _article_times(articles: list[dict[str, Any]]) -> list[datetime]:
     return [entry["at"] for entry in _article_entries(articles)]
 
 
-def measure_one(ticker: str, pacer: Optional[_Pacer] = None) -> Optional[dict[str, Any]]:
+def measure_one(
+    ticker: str,
+    pacer: Optional[_Pacer] = None,
+    company: Optional[str] = None,
+) -> Optional[dict[str, Any]]:
     """
     Measure one ticker's news velocity.
 
@@ -292,6 +404,21 @@ def measure_one(ticker: str, pacer: Optional[_Pacer] = None) -> Optional[dict[st
         # Quoted, attributed, and never summarised here. Compressing a headline
         # is how a scandal becomes "news about the CEO", and this file is read
         # by people deciding whether to care.
+        # The newest headline that is actually about this company, which is
+        # not the same as the newest headline. Yahoo's ticker feed drifts into
+        # general market stories, and taking the newest unconditionally put a
+        # sentence about Tesla and two insurers on Copart's row and one about
+        # an unrelated ETF's price-to-earnings ratio on Omnicom's.
+        #
+        # None when nothing in the feed names the company. A row with no
+        # headline loses a line; a row with another company's headline is
+        # wrong, and the sentence written from it is wrong in the reader's
+        # favourite way — confidently and in detail.
+        #
+        # Velocity above is deliberately left counting every article. The
+        # archive's baseline is a median of past unfiltered counts, so
+        # narrowing what counts now would not make the numbers better, it
+        # would make them incomparable with every reading already recorded.
         "headline": next(
             (
                 {
@@ -300,7 +427,13 @@ def measure_one(ticker: str, pacer: Optional[_Pacer] = None) -> Optional[dict[st
                     "at": entry["at"].isoformat(),
                 }
                 for entry in entries
+                # Without a company name there is no relevance test worth
+                # running: the ticker alone catches "RBLX Stock Slides" and
+                # misses "Roblox Stock Slides", so filtering on it would
+                # throw away most real headlines to catch a few wrong ones.
+                # Callers that know the name should pass it; the sweep does.
                 if entry["title"]
+                and (company is None or names_company(entry["title"], ticker, company))
             ),
             None,
         ),
@@ -310,6 +443,7 @@ def measure_one(ticker: str, pacer: Optional[_Pacer] = None) -> Optional[dict[st
 def measure_attention(
     tickers: list[str],
     on: Optional[str] = None,
+    companies: Optional[dict[str, str]] = None,
 ) -> dict[str, dict[str, Any]]:
     """
     Measure every ticker, paced to stay under Yahoo's limiter.
@@ -325,7 +459,10 @@ def measure_attention(
     started = time.monotonic()
 
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-        results = list(pool.map(lambda t: measure_one(t, pacer), ordered))
+        names = companies or {}
+        results = list(
+            pool.map(lambda t: measure_one(t, pacer, names.get(t)), ordered)
+        )
 
     measured = {
         ticker: result

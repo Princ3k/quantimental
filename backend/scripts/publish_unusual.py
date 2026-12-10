@@ -700,8 +700,11 @@ def _record_attention(rows: list[dict], as_of: str | None) -> dict[str, dict]:
     a smaller harm than replacing a good published file with nothing.
     """
     tickers = [row["t"] for row in rows]
+    # The company names travel with the tickers so the sweep can tell a
+    # headline about this company from one Yahoo's feed merely filed under it.
+    companies = {row["t"]: row["n"] for row in rows if row.get("n")}
     try:
-        measurements = measure_attention(tickers, on=as_of)
+        measurements = measure_attention(tickers, on=as_of, companies=companies)
     except Exception as exc:  # noqa: BLE001
         logger.error("Attention measurement failed: %s", exc)
         return {}
