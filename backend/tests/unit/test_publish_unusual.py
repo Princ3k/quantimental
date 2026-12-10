@@ -99,7 +99,7 @@ def published(tmp_path, monkeypatch):
             "snapshot": _rows(),
         })
 
-        def fake_measure(tickers, on=None):
+        def fake_measure(tickers, on=None, companies=None):
             swept.append(list(tickers))
             return measured
 

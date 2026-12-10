@@ -53,9 +53,14 @@ What was done about each
    fires on none of the 512 template sentences built from the real headline
    store, and leaves a publisher's quoted causal headline publishable — which
    is what the prompt asks for.
-2. `_pick_headline` prefers the newest headline that names the company over a
-   newer one that does not. The residual hole is that a feed returning ten
-   articles about other companies still yields one of them.
+2. The newest *relevant* headline wins, and nothing wins if nothing is
+   relevant — a row with no headline loses a line, while a row with another
+   company's headline is wrong in the way a reader can least recover from. The
+   matcher is shared, in `app/core/company_names.py`, and was measured against
+   the 514 headlines of this same published snapshot: 242 of them did not name
+   the company they were filed under. That work landed on `main` separately and
+   is not this branch's; the five mismatches found by reading these sentences
+   are pinned against it in `tests/unit/test_headlines.py`.
 3. `_declines` treats a reply that talks about its own inputs as a refusal.
 
 None of this makes the substring guards sufficient, and the eval should not be

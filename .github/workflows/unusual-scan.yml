@@ -16,11 +16,38 @@ on:
     # Deliberately not on the hour. GitHub queues every scheduled workflow on
     # the planet at :00, and drops runs it cannot start in time rather than
     # running them late — which is how this went a full trading day without
-    # firing once. Odd minutes sit outside that stampede. Changing these means
-    # changing the `github.event.schedule` comparisons below, which are how the
-    # post-close run is told apart from the hourly ones.
+    # firing once. Odd minutes sit outside that stampede.
+    #
+    # The post-close sweep is declared four times because off-the-hour was not
+    # enough. Over the 16 trading days to 2026-12-08 GitHub started 28 of 144
+    # expected runs, and the ones it did start arrived at unpredictable times:
+    # the sweep for session 2026-12-07 ran at 07:17 UTC the next morning, 9h35m
+    # after its slot.
+    #
+    # Be precise about what that has cost, because the record is better than
+    # the delivery rate suggests. Of 48 sessions published to 2026-12-08, 46
+    # carry a reading. Two never did: 2026-09-30, which is the Yahoo incident
+    # described further down, and 2026-12-01. So the sweep has mostly been
+    # rescued by GitHub running it hours late rather than dropping it outright.
+    #
+    # That is the fragility worth fixing, not an ongoing haemorrhage. Relying
+    # on a ten-hour-late delivery is luck, 2026-12-01 is what happens when the
+    # luck runs out, and a reading taken ten hours after the close describes a
+    # staler news window than one taken at 21:43 — so the four slots are as
+    # much about getting a *timely* reading as about getting one at all.
+    #
+    # They are safe to declare because the second one to land does nothing:
+    # `_already_swept` in publish_unusual.py sees the archive already holds a
+    # complete reading for the session and skips. The cost of a backup landing
+    # after the primary is a no-op run; the cost of not declaring it is the day.
+    #
+    # Changing any of these means changing SWEEP_SCHEDULES in the job's env,
+    # which is the single place that decides whether a run is a sweep.
     - cron: '13 14-21 * * 1-5'
     - cron: '43 21 * * 1-5'
+    - cron: '17 22 * * 1-5'
+    - cron: '51 22 * * 1-5'
+    - cron: '23 23 * * 1-5'
   workflow_dispatch:
     inputs:
       sweep_attention:
@@ -53,6 +80,20 @@ jobs:
       # EDGAR asks for a contact in the User-Agent and throttles traffic it
       # cannot trace. Not a secret — it is published with every request.
       SEC_CONTACT_EMAIL: ${{ vars.SEC_CONTACT_EMAIL }}
+
+      # Which schedules are post-close sweeps, and the one answer every step
+      # below branches on. This used to be five copies of a comparison against
+      # a single cron string; adding backup slots would have meant editing all
+      # five and getting one wrong would have meant a run that sweeps when it
+      # should not, or silently does not when it should.
+      #
+      # The list is spelled out here rather than held in its own variable
+      # because a job's `env` block cannot reference itself — a second copy
+      # would reintroduce exactly the drift this is meant to remove. Keep it
+      # identical to the sweep crons above; those are the only two places.
+      IS_SWEEP: >-
+        ${{ contains(fromJSON('["43 21 * * 1-5", "17 22 * * 1-5", "51 22 * * 1-5", "23 23 * * 1-5"]'),
+        github.event.schedule) || inputs.sweep_attention }}
     defaults:
       run:
         working-directory: backend
@@ -153,7 +194,7 @@ jobs:
       # asking the archive whether this session is already measured, which is
       # the question that stays correct however late a trigger arrives.
       - name: Scan for unusual moves
-        if: ${{ !(github.event.schedule == '43 21 * * 1-5' || inputs.sweep_attention) }}
+        if: ${{ env.IS_SWEEP != 'true' }}
         env:
           ATTENTION_ARCHIVE_PATH: ${{ github.workspace }}/data-store/attention-history.json
           HEADLINE_STORE_PATH: ${{ github.workspace }}/data-store/headlines-latest.json
@@ -172,7 +213,7 @@ jobs:
 
       - name: Scan, and measure attention
         if: |
-          (github.event.schedule == '43 21 * * 1-5' || inputs.sweep_attention)
+          env.IS_SWEEP == 'true'
           && (steps.data_store.outcome == 'success' || steps.data_store_init.outcome == 'success')
         env:
           ATTENTION_ARCHIVE_PATH: ${{ github.workspace }}/data-store/attention-history.json
@@ -194,7 +235,7 @@ jobs:
       # coverage figures carry forward from the last successful sweep.
       - name: Scan without attention (data store unavailable)
         if: |
-          (github.event.schedule == '43 21 * * 1-5' || inputs.sweep_attention)
+          env.IS_SWEEP == 'true'
           && steps.data_store.outcome != 'success'
           && steps.data_store_init.outcome != 'success'
         run: |
@@ -305,7 +346,7 @@ jobs:
       # stays up, and GitHub sends the mail it only sends on failure.
       - name: Fail if the post-close run skipped the sweep
         if: |
-          (github.event.schedule == '43 21 * * 1-5' || inputs.sweep_attention)
+          env.IS_SWEEP == 'true'
           && steps.data_store.outcome != 'success'
           && steps.data_store_init.outcome != 'success'
         run: |
@@ -325,7 +366,7 @@ jobs:
       # product stays up and GitHub sends the mail it only sends on failure.
       - name: Fail if the sweep measured nothing
         if: |
-          (github.event.schedule == '43 21 * * 1-5' || inputs.sweep_attention)
+          env.IS_SWEEP == 'true'
           && (steps.data_store.outcome == 'success' || steps.data_store_init.outcome == 'success')
         working-directory: .
         run: |
@@ -359,3 +400,18 @@ jobs:
 
           print(f"Sweep measured {measured} of {universe} tickers for {session}.")
           CHECK
+
+      # The two steps above only fire when a sweep actually runs. If the sweep
+      # never starts, neither of them says anything — which is the hole this
+      # closes. `coverage_measured_on` sat four sessions stale in the published
+      # snapshot and nothing noticed; it surfaced because somebody went looking.
+      #
+      # So the hourly runs watch the sweeps. They are the right watchman for
+      # two reasons: they are the runs that happen *after* a missed sweep, and
+      # there are eight slots a day against the sweep's four, so one is likelier
+      # to land. Same discipline as above — this is the last step, so the scan
+      # has already published and GitHub sends the mail it only sends on
+      # failure.
+      - name: Alert if the archive is falling behind
+        if: ${{ env.IS_SWEEP != 'true' }}
+        run: python scripts/check_archive_freshness.py ../public/snapshot.json
