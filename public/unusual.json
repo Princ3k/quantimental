@@ -1,11 +1,11 @@
 {
   "available": true,
-  "generated_at": "2026-12-16T10:00:27.585728+00:00",
+  "generated_at": "2026-12-16T10:14:46.094408+00:00",
   "as_of": "2026-12-15",
-  "scanned": 517,
+  "scanned": 516,
   "universe": 522,
-  "unusual_count": 3,
-  "rising": 1,
+  "unusual_count": 2,
+  "rising": 0,
   "falling": 2,
   "movers": [
     {
@@ -21,20 +21,6 @@
       "sector": "Health Care",
       "headline": "Bristol Myers Squibb is down 8.4% today, 3.0x its typical 2.8% daily move.",
       "context": "The market fell 0.8% today and Health Care fell 0.6%, so most of this was specific to Bristol Myers Squibb."
-    },
-    {
-      "ticker": "PCG",
-      "price": 14.43,
-      "change_percent": 6.18,
-      "typical_percent": 2.29,
-      "multiple": 2.7,
-      "direction": "up",
-      "period_percent": 0.77,
-      "volume": 41082600,
-      "company": "PG&E Corporation",
-      "sector": "Utilities",
-      "headline": "PG&E Corporation is up 6.2% today, 2.7x its typical 2.3% daily move.",
-      "context": "The market fell 0.8% today and Utilities rose 0.5%, so most of this was specific to PG&E Corporation."
     },
     {
       "ticker": "TTWO",
@@ -107,20 +93,6 @@
       "context": "The market fell 0.8% today and Industrials fell 1.0%, so most of this was specific to Builders FirstSource."
     },
     {
-      "ticker": "PCG",
-      "price": 14.43,
-      "change_percent": 6.18,
-      "typical_percent": 2.29,
-      "multiple": 2.7,
-      "direction": "up",
-      "period_percent": 0.77,
-      "volume": 41082600,
-      "company": "PG&E Corporation",
-      "sector": "Utilities",
-      "headline": "PG&E Corporation is up 6.2% today, 2.7x its typical 2.3% daily move.",
-      "context": "The market fell 0.8% today and Utilities rose 0.5%, so most of this was specific to PG&E Corporation."
-    },
-    {
       "ticker": "EXPE",
       "price": 240.74,
       "change_percent": -6.02,
@@ -158,6 +130,19 @@
       "company": "Chipotle Mexican Grill",
       "sector": "Consumer Discretionary",
       "context": "The market fell 0.8% today and Consumer Discretionary fell 1.1%, so most of this was specific to Chipotle Mexican Grill."
+    },
+    {
+      "ticker": "AAOI",
+      "price": 32.97,
+      "change_percent": -5.77,
+      "typical_percent": 12.08,
+      "multiple": 0.5,
+      "direction": "down",
+      "period_percent": -21.65,
+      "volume": 8381500,
+      "company": "Applied Optoelectronics",
+      "sector": "Information Technology",
+      "context": "The market fell 0.8% today and Information Technology fell 1.4%, so this move tracked the market rather than anything specific to Applied Optoelectronics."
     }
   ],
   "threshold": {
