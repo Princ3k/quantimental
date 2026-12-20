@@ -58,15 +58,8 @@ REDDIT_MULTI = "+".join(REDDIT_TARGET_SUBREDDITS)
 ATOM_NS = {"a": "http://www.w3.org/2005/Atom"}
 
 MARKETAUX_BASE_URL = "https://api.marketaux.com/v1/news/all"
-# Two providers resell Twitter/X search, and this project has referred to both:
-# the code called ScrapeBadger while env.example told you to sign up at
-# twitterapi.io. A key from one is rejected by the other, which presents as a
-# flat 401 with nothing to suggest the provider is the problem — so both are
-# supported and `TWITTER_API_PROVIDER` picks one.
-#
-# They differ in host, header casing, the query-type parameter name, and the
-# key the tweet list arrives under. All four are captured here rather than
-# branching through the fetch.
+# TWITTER_API_PROVIDER determines the search format. Settings selects
+# the matching key for both the fetcher and the health endpoint.
 TWITTER_PROVIDERS: dict[str, dict[str, str]] = {
     "scrapebadger": {
         "host": "scrapebadger.com",
@@ -74,6 +67,13 @@ TWITTER_PROVIDERS: dict[str, dict[str, str]] = {
         "header": "x-api-key",
         "query_type_param": "query_type",
         "results_key": "data",
+    },
+    "blipbird": {
+        "host": "api.blipbird.com",
+        "url": "https://api.blipbird.com/twitter/tweet/advanced_search",
+        "header": "X-API-Key",
+        "query_type_param": "queryType",
+        "results_key": "tweets",
     },
     "twitterapi.io": {
         "host": "api.twitterapi.io",
@@ -1039,7 +1039,7 @@ def _twitter_provider() -> dict[str, str]:
 
 def _normalise_tweet(tweet: dict) -> dict:
     """
-    Flatten one tweet from either provider.
+    Flatten one tweet from either search format.
 
     The two disagree on field names, so both spellings are tried. Reading a
     missing field as 0 is fine here — engagement counts are used for weighting,
@@ -1067,10 +1067,11 @@ async def _fetch_twitter(ticker: str, limit: int = 20) -> SourceOutcome:
     """Fetch recent tweets about a ticker from the configured provider."""
     ticker = ticker.upper().strip()
     cashtag = f"${ticker}"
-    api_key = get_settings().TWITTER_API_KEY
+    api_key = get_settings().twitter_search_key
 
     if not api_key:
-        return SourceOutcome([], "disabled", "TWITTER_API_KEY is not set")
+        key_name = "BLIPBIRD_API_KEY" if _provider_name() == "blipbird" else "TWITTER_API_KEY"
+        return SourceOutcome([], "disabled", f"{key_name} is not set")
 
     provider = _twitter_provider()
     url = provider["url"]
@@ -1090,7 +1091,9 @@ async def _fetch_twitter(ticker: str, limit: int = 20) -> SourceOutcome:
             response.raise_for_status()
             data = response.json()
 
-            tweets = data.get(provider["results_key"]) or []
+            tweets = data.get(provider["results_key"])
+            if data.get("status") == "error" or not isinstance(tweets, list):
+                return SourceOutcome([], "error", f"Invalid search response from {provider['host']}")
             normalized: list[dict] = []
 
             for tweet in tweets:
@@ -1109,14 +1112,16 @@ async def _fetch_twitter(ticker: str, limit: int = 20) -> SourceOutcome:
         except httpx.HTTPStatusError as exc:
             code = exc.response.status_code
             detail = f"HTTP {code}"
-            if code in (401, 403):
+            if code == 410 and _provider_name() == "twitterapi.io":
+                detail += " — TwitterAPI.io discontinued search. Check TWITTER_API_PROVIDER."
+            elif code in (401, 403):
                 # Naming the host is the whole point: a key bought from the
                 # other provider produces this exact error, and without the
                 # host there is nothing to suggest that is what happened.
                 others = [n for n in TWITTER_PROVIDERS if n != _provider_name()]
                 detail += (
-                    f" — {provider['host']} rejected this key. If you signed up with "
-                    f"{' or '.join(others)}, set TWITTER_API_PROVIDER to it."
+                    f" — {provider['host']} rejected this key. Check TWITTER_API_PROVIDER "
+                    f"and its matching key. Other settings: {', '.join(others)}."
                 )
             elif code == 429:
                 detail += f" — rate limited by {provider['host']}"
