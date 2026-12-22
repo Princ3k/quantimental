@@ -1,6 +1,6 @@
 {
   "available": true,
-  "generated_at": "2026-12-21T22:04:42.914285+00:00",
+  "generated_at": "2026-12-22T02:53:15.269974+00:00",
   "as_of": "2026-12-21",
   "scanned": 517,
   "universe": 522,
@@ -16,7 +16,7 @@
       "multiple": 2.2,
       "direction": "up",
       "period_percent": 8.39,
-      "volume": 13805153,
+      "volume": 14123500,
       "company": "General Motors",
       "sector": "Consumer Discretionary",
       "headline": "General Motors is up 7.4% today, 2.2x its typical 3.4% daily move.",
@@ -32,7 +32,7 @@
       "multiple": 1.9,
       "direction": "up",
       "period_percent": -0.33,
-      "volume": 6182307,
+      "volume": 6182500,
       "company": "CoStar Group",
       "sector": "Real Estate",
       "context": "The market was flat today and Real Estate was flat, so most of this was specific to CoStar Group."
@@ -45,7 +45,7 @@
       "multiple": 1.7,
       "direction": "up",
       "period_percent": 21.05,
-      "volume": 19623816,
+      "volume": 19840600,
       "company": "Roblox",
       "sector": "Communication Services",
       "context": "The market was flat today and Communication Services rose 1.4%, so most of this was specific to Roblox."
@@ -58,7 +58,7 @@
       "multiple": 1.4,
       "direction": "up",
       "period_percent": 7.29,
-      "volume": 17800437,
+      "volume": 17810600,
       "company": "Unity Software",
       "sector": "Information Technology",
       "context": "The market was flat today and Information Technology was flat, so most of this was specific to Unity Software."
@@ -71,7 +71,7 @@
       "multiple": 2.2,
       "direction": "up",
       "period_percent": 8.39,
-      "volume": 13805153,
+      "volume": 14123500,
       "company": "General Motors",
       "sector": "Consumer Discretionary",
       "headline": "General Motors is up 7.4% today, 2.2x its typical 3.4% daily move.",
@@ -85,7 +85,7 @@
       "multiple": 1.9,
       "direction": "down",
       "period_percent": -7.87,
-      "volume": 4784902,
+      "volume": 4785800,
       "company": "Hasbro",
       "sector": "Consumer Discretionary",
       "context": "The market was flat today and Consumer Discretionary fell 0.5%, so most of this was specific to Hasbro."
@@ -98,7 +98,7 @@
       "multiple": 1.6,
       "direction": "up",
       "period_percent": 15.24,
-      "volume": 8872846,
+      "volume": 8877600,
       "company": "Vistra Corp.",
       "sector": "Utilities",
       "context": "The market was flat today and Utilities was flat, so most of this was specific to Vistra Corp."
@@ -111,7 +111,7 @@
       "multiple": 0.7,
       "direction": "down",
       "period_percent": 6.04,
-      "volume": 18686039,
+      "volume": 18741500,
       "company": "Nebius Group",
       "sector": "Information Technology",
       "context": "The market was flat today and Information Technology was flat, so most of this was specific to Nebius Group."
@@ -124,7 +124,7 @@
       "multiple": 0.8,
       "direction": "up",
       "period_percent": 9.85,
-      "volume": 4446810,
+      "volume": 4452600,
       "company": "Cloudflare",
       "sector": "Information Technology",
       "context": "The market was flat today and Information Technology was flat, so most of this was specific to Cloudflare."
