@@ -1,7 +1,7 @@
 {
   "available": true,
   "context": "Roughly calmer with the last two weeks.",
-  "as_of": "2026-12-22T19:52:43.115956+00:00",
+  "as_of": "2026-12-23T00:20:19.095067+00:00",
   "lookback_days": 5,
   "signals": [
     {
@@ -10,8 +10,8 @@
       "text": "Volatility easing \u2014 a calmer tape",
       "direction": "down",
       "delta": "-2.1\u03c3",
-      "change_percent": -31.42,
-      "z_score": -2.1,
+      "change_percent": -31.69,
+      "z_score": -2.12,
       "risk_tone": "risk_on",
       "notable": true
     },
@@ -20,21 +20,10 @@
       "name": "10-year Treasury yield",
       "text": "Long-term rates climbing",
       "direction": "up",
-      "delta": "+1.5\u03c3",
-      "change_percent": 3.66,
-      "z_score": 1.51,
+      "delta": "+17bp",
+      "change_percent": 3.55,
+      "z_score": 1.47,
       "risk_tone": "risk_off",
-      "notable": true
-    },
-    {
-      "category": "COMMODITIES",
-      "name": "Crude oil",
-      "text": "Crude pushing higher",
-      "direction": "up",
-      "delta": "+11.0%",
-      "change_percent": 10.96,
-      "z_score": 1.23,
-      "risk_tone": "neutral",
       "notable": true
     },
     {
@@ -43,9 +32,20 @@
       "text": "High-yield credit bid \u2014 appetite for risk improving",
       "direction": "up",
       "delta": "+0.6%",
-      "change_percent": 0.56,
-      "z_score": 1.15,
+      "change_percent": 0.62,
+      "z_score": 1.28,
       "risk_tone": "risk_on",
+      "notable": true
+    },
+    {
+      "category": "COMMODITIES",
+      "name": "Crude oil",
+      "text": "Crude pushing higher",
+      "direction": "up",
+      "delta": "+10.8%",
+      "change_percent": 10.76,
+      "z_score": 1.21,
+      "risk_tone": "neutral",
       "notable": true
     },
     {
@@ -53,9 +53,9 @@
       "name": "Investment-grade credit",
       "text": "Investment-grade credit softening",
       "direction": "down",
-      "delta": "-0.6%",
-      "change_percent": -0.64,
-      "z_score": -0.79,
+      "delta": "-0.7%",
+      "change_percent": -0.66,
+      "z_score": -0.82,
       "risk_tone": "risk_off",
       "notable": true
     },
@@ -64,11 +64,11 @@
       "name": "Gold",
       "text": "Gold easing back",
       "direction": "down",
-      "delta": "-3.3%",
-      "change_percent": -3.32,
-      "z_score": -0.76,
+      "delta": "-3.2%",
+      "change_percent": -3.18,
+      "z_score": -0.73,
       "risk_tone": "risk_on",
-      "notable": true
+      "notable": false
     },
     {
       "category": "FX",
@@ -76,8 +76,8 @@
       "text": "Dollar strengthening",
       "direction": "up",
       "delta": "+0.4%",
-      "change_percent": 0.37,
-      "z_score": 0.27,
+      "change_percent": 0.42,
+      "z_score": 0.32,
       "risk_tone": "risk_off",
       "notable": false
     }
@@ -88,34 +88,34 @@
       {
         "symbol": "XLE",
         "name": "Energy",
-        "change_percent": 8.66,
-        "z_score": 2.17
+        "change_percent": 8.6,
+        "z_score": 2.15
       },
       {
         "symbol": "XLK",
         "name": "Technology",
-        "change_percent": 8.27,
-        "z_score": 1.86
+        "change_percent": 8.55,
+        "z_score": 1.92
       },
       {
         "symbol": "XLC",
         "name": "Communications",
-        "change_percent": 7.75,
-        "z_score": 3.02
+        "change_percent": 7.96,
+        "z_score": 3.09
       }
     ],
     "laggards": [
       {
         "symbol": "XLP",
         "name": "Consumer Staples",
-        "change_percent": 0.91,
-        "z_score": 0.28
+        "change_percent": 1.08,
+        "z_score": 0.36
       },
       {
         "symbol": "XLV",
         "name": "Health Care",
-        "change_percent": 1.89,
-        "z_score": 0.69
+        "change_percent": 1.92,
+        "z_score": 0.7
       },
       {
         "symbol": "XLB",
@@ -135,7 +135,7 @@
     "contributions": [
       {
         "name": "Volatility index",
-        "effect": 12.6,
+        "effect": 12.7,
         "tone": "risk_on"
       },
       {
@@ -145,34 +145,34 @@
       },
       {
         "name": "10-year Treasury yield",
-        "effect": -9.1,
+        "effect": -8.8,
         "tone": "risk_off"
       },
       {
         "name": "Gold",
-        "effect": 4.6,
+        "effect": 4.4,
         "tone": "risk_on"
       },
       {
         "name": "US dollar index",
-        "effect": -1.6,
+        "effect": -1.9,
         "tone": "risk_off"
       }
     ]
   },
   "history": [
     29.5,
-    45.9,
+    46.0,
     45.1,
     12.4,
     16.4,
     17.7,
     25.7,
-    47.1,
+    47.2,
     52.5,
     68.2,
     72.0,
-    86.5,
+    86.6,
     70.7,
     66.9,
     50.6,
@@ -185,18 +185,18 @@
     33.1,
     47.0,
     45.6,
-    42.9,
+    43.0,
     29.5,
-    55.8,
+    55.9,
     60.1,
     66.0,
-    67.6
+    67.7
   ],
   "narrative": {
-    "text": "Market volatility dropped significantly and crude oil prices rose. Energy and technology stocks led gains, while all ten sectors advanced.",
-    "short": "Volatility fell sharply while long-term government borrowing costs climbed.",
+    "text": "All ten sectors advanced, with energy and technology posting the largest gains. Volatility dropped significantly while long-term government bond yields climbed.",
+    "short": "Energy and tech led gains as volatility eased and oil prices rose.",
     "source": "llm",
     "short_source": "llm"
   },
-  "generated_at": "2026-12-22T19:52:43.688150+00:00"
+  "generated_at": "2026-12-23T00:20:19.473350+00:00"
 }
