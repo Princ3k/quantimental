@@ -1,7 +1,7 @@
 {
   "available": true,
   "context": "More risk-on than most days on record \u2014 the highest since 2026-11-26.",
-  "as_of": "2026-12-23T19:32:09.401731+00:00",
+  "as_of": "2026-12-23T23:50:07.762119+00:00",
   "lookback_days": 5,
   "signals": [
     {
@@ -10,8 +10,8 @@
       "text": "Volatility easing \u2014 a calmer tape",
       "direction": "down",
       "delta": "-2.2\u03c3",
-      "change_percent": -33.15,
-      "z_score": -2.18,
+      "change_percent": -34.03,
+      "z_score": -2.23,
       "risk_tone": "risk_on",
       "notable": true
     },
@@ -20,9 +20,9 @@
       "name": "High-yield credit",
       "text": "High-yield credit bid \u2014 appetite for risk improving",
       "direction": "up",
-      "delta": "+0.6%",
-      "change_percent": 0.64,
-      "z_score": 1.31,
+      "delta": "+0.7%",
+      "change_percent": 0.71,
+      "z_score": 1.45,
       "risk_tone": "risk_on",
       "notable": true
     },
@@ -43,20 +43,9 @@
       "text": "Dollar fading",
       "direction": "down",
       "delta": "-0.3%",
-      "change_percent": -0.26,
+      "change_percent": -0.25,
       "z_score": -0.53,
       "risk_tone": "risk_on",
-      "notable": false
-    },
-    {
-      "category": "CREDIT",
-      "name": "Investment-grade credit",
-      "text": "Investment-grade credit softening",
-      "direction": "down",
-      "delta": "-0.3%",
-      "change_percent": -0.3,
-      "z_score": -0.35,
-      "risk_tone": "risk_off",
       "notable": false
     },
     {
@@ -64,21 +53,32 @@
       "name": "Crude oil",
       "text": "Crude pushing higher",
       "direction": "up",
-      "delta": "+3.2%",
-      "change_percent": 3.23,
-      "z_score": 0.27,
+      "delta": "+3.6%",
+      "change_percent": 3.64,
+      "z_score": 0.32,
       "risk_tone": "neutral",
+      "notable": false
+    },
+    {
+      "category": "CREDIT",
+      "name": "Investment-grade credit",
+      "text": "Investment-grade credit softening",
+      "direction": "down",
+      "delta": "-0.2%",
+      "change_percent": -0.15,
+      "z_score": -0.15,
+      "risk_tone": "risk_off",
       "notable": false
     },
     {
       "category": "COMMODITIES",
       "name": "Gold",
-      "text": "Gold easing back",
-      "direction": "down",
-      "delta": "-0.5%",
-      "change_percent": -0.48,
-      "z_score": -0.04,
-      "risk_tone": "risk_on",
+      "text": "Gold little changed",
+      "direction": "flat",
+      "delta": "+0.0%",
+      "change_percent": 0.02,
+      "z_score": 0.09,
+      "risk_tone": "neutral",
       "notable": false
     }
   ],
@@ -88,40 +88,40 @@
       {
         "symbol": "XLE",
         "name": "Energy",
-        "change_percent": 8.52,
-        "z_score": 2.11
+        "change_percent": 8.32,
+        "z_score": 2.06
       },
       {
         "symbol": "XLC",
         "name": "Communications",
-        "change_percent": 7.4,
-        "z_score": 2.84
+        "change_percent": 7.54,
+        "z_score": 2.88
       },
       {
         "symbol": "XLK",
         "name": "Technology",
-        "change_percent": 6.13,
-        "z_score": 1.34
+        "change_percent": 6.72,
+        "z_score": 1.47
       }
     ],
     "laggards": [
       {
         "symbol": "XLP",
         "name": "Consumer Staples",
-        "change_percent": 1.67,
-        "z_score": 0.63
+        "change_percent": 1.76,
+        "z_score": 0.67
       },
       {
         "symbol": "XLV",
         "name": "Health Care",
-        "change_percent": 2.34,
+        "change_percent": 2.35,
         "z_score": 0.88
       },
       {
         "symbol": "XLB",
         "name": "Materials",
-        "change_percent": 3.44,
-        "z_score": 1.23
+        "change_percent": 3.71,
+        "z_score": 1.33
       }
     ],
     "breadth": 100,
@@ -129,13 +129,13 @@
     "total": 10
   },
   "composite": {
-    "score": 73,
+    "score": 74,
     "label": "Risk-on",
     "tone": "risk_on",
     "contributions": [
       {
         "name": "Volatility index",
-        "effect": 13.1,
+        "effect": 13.4,
         "tone": "risk_on"
       },
       {
@@ -149,13 +149,13 @@
         "tone": "risk_off"
       },
       {
-        "name": "US dollar index",
-        "effect": 3.2,
+        "name": "Credit complex",
+        "effect": 3.9,
         "tone": "risk_on"
       },
       {
-        "name": "Credit complex",
-        "effect": 2.9,
+        "name": "US dollar index",
+        "effect": 3.2,
         "tone": "risk_on"
       }
     ]
@@ -165,7 +165,7 @@
     45.0,
     12.5,
     16.5,
-    17.8,
+    17.9,
     25.8,
     47.2,
     52.6,
@@ -181,22 +181,22 @@
     37.3,
     40.3,
     48.7,
-    33.2,
+    33.3,
     47.0,
     45.6,
     43.0,
-    29.5,
+    29.6,
     55.7,
     60.0,
-    65.9,
+    65.8,
     69.1,
-    73.0
+    73.5
   ],
   "narrative": {
-    "text": "The market saw a calmer tape with energy leading gains. Long-term government bond yields climbed while the US dollar faded.",
-    "short": "Volatility eased and all ten stock sectors advanced over the last five days.",
+    "text": "All ten sectors advanced, led by energy and communications. Volatility dropped sharply while high-yield credit prices rose.",
+    "short": "Stocks rallied across all sectors as volatility eased and long-term rates climbed.",
     "source": "llm",
     "short_source": "llm"
   },
-  "generated_at": "2026-12-23T19:32:09.998123+00:00"
+  "generated_at": "2026-12-23T23:50:08.295081+00:00"
 }
