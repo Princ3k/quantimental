@@ -1,7 +1,7 @@
 {
   "available": true,
   "context": "More risk-on than most days on record \u2014 the highest since 2026-11-26.",
-  "as_of": "2026-12-24T19:28:49.295480+00:00",
+  "as_of": "2026-12-24T23:43:18.310913+00:00",
   "lookback_days": 5,
   "signals": [
     {
@@ -43,8 +43,8 @@
       "text": "Long-term rates climbing",
       "direction": "up",
       "delta": "+6bp",
-      "change_percent": 1.19,
-      "z_score": 0.36,
+      "change_percent": 1.15,
+      "z_score": 0.34,
       "risk_tone": "risk_off",
       "notable": false
     },
@@ -155,7 +155,7 @@
       },
       {
         "name": "10-year Treasury yield",
-        "effect": -2.2,
+        "effect": -2.0,
         "tone": "risk_off"
       }
     ]
@@ -190,13 +190,13 @@
     65.7,
     68.3,
     74.2,
-    77.5
+    77.6
   ],
   "narrative": {
-    "text": "Every sector advanced, led by communications and energy. Volatility dropped sharply while high-yield credit prices rose.",
-    "short": "All ten stock sectors rose as investors embraced risk and volatility eased.",
+    "text": "Every sector advanced, led by communications and energy. Volatility fell sharply while high-yield credit prices rose.",
+    "short": "All ten stock sectors rose as volatility eased and risk appetite improved.",
     "source": "llm",
     "short_source": "llm"
   },
-  "generated_at": "2026-12-24T19:28:50.209700+00:00"
+  "generated_at": "2026-12-24T23:43:18.788702+00:00"
 }
