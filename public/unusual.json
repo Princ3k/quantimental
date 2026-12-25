@@ -1,8 +1,8 @@
 {
   "available": true,
-  "generated_at": "2026-12-24T19:58:59.221947+00:00",
+  "generated_at": "2026-12-25T00:14:15.327582+00:00",
   "as_of": "2026-12-24",
-  "scanned": 517,
+  "scanned": 516,
   "universe": 522,
   "unusual_count": 0,
   "rising": 0,
@@ -17,10 +17,10 @@
       "multiple": 1.4,
       "direction": "up",
       "period_percent": 17.85,
-      "volume": 1133933,
+      "volume": 1192076,
       "company": "Generac",
       "sector": "Industrials",
-      "context": "The market rose 0.8% today and Industrials rose 0.7%, so most of this was specific to Generac."
+      "context": "The market rose 0.9% today and Industrials rose 0.7%, so most of this was specific to Generac."
     },
     {
       "ticker": "TPR",
@@ -30,10 +30,10 @@
       "multiple": 1.7,
       "direction": "up",
       "period_percent": 8.25,
-      "volume": 2369617,
+      "volume": 2372222,
       "company": "Tapestry, Inc.",
       "sector": "Consumer Discretionary",
-      "context": "The market rose 0.8% today and Consumer Discretionary rose 0.7%, so most of this was specific to Tapestry, Inc."
+      "context": "The market rose 0.9% today and Consumer Discretionary rose 0.7%, so most of this was specific to Tapestry, Inc."
     },
     {
       "ticker": "WIX",
@@ -43,10 +43,10 @@
       "multiple": 0.8,
       "direction": "up",
       "period_percent": -4.26,
-      "volume": 389906,
+      "volume": 481384,
       "company": "Wix.com",
       "sector": "Information Technology",
-      "context": "The market rose 0.8% today and Information Technology rose 0.7%, so most of this was specific to Wix.com."
+      "context": "The market rose 0.9% today and Information Technology rose 0.7%, so most of this was specific to Wix.com."
     },
     {
       "ticker": "U",
@@ -56,10 +56,10 @@
       "multiple": 0.7,
       "direction": "up",
       "period_percent": 1.91,
-      "volume": 4568335,
+      "volume": 4619333,
       "company": "Unity Software",
       "sector": "Information Technology",
-      "context": "The market rose 0.8% today and Information Technology rose 0.7%, so most of this was specific to Unity Software."
+      "context": "The market rose 0.9% today and Information Technology rose 0.7%, so most of this was specific to Unity Software."
     },
     {
       "ticker": "LVS",
@@ -69,10 +69,10 @@
       "multiple": 1.3,
       "direction": "up",
       "period_percent": -0.81,
-      "volume": 3182961,
+      "volume": 5323001,
       "company": "Las Vegas Sands",
       "sector": "Consumer Discretionary",
-      "context": "The market rose 0.8% today and Consumer Discretionary rose 0.7%, so most of this was specific to Las Vegas Sands."
+      "context": "The market rose 0.9% today and Consumer Discretionary rose 0.7%, so most of this was specific to Las Vegas Sands."
     },
     {
       "ticker": "AXON",
@@ -82,10 +82,10 @@
       "multiple": 0.8,
       "direction": "up",
       "period_percent": 14.33,
-      "volume": 769543,
+      "volume": 769756,
       "company": "Axon Enterprise",
       "sector": "Industrials",
-      "context": "The market rose 0.8% today and Industrials rose 0.7%, so most of this was specific to Axon Enterprise."
+      "context": "The market rose 0.9% today and Industrials rose 0.7%, so most of this was specific to Axon Enterprise."
     },
     {
       "ticker": "COIN",
@@ -95,10 +95,10 @@
       "multiple": 0.6,
       "direction": "up",
       "period_percent": 1.12,
-      "volume": 5819683,
+      "volume": 5863513,
       "company": "Coinbase",
       "sector": "Financials",
-      "context": "The market rose 0.8% today and Financials rose 1.0%, so this move tracked the market rather than anything specific to Coinbase."
+      "context": "The market rose 0.9% today and Financials rose 1.0%, so this move tracked the market rather than anything specific to Coinbase."
     },
     {
       "ticker": "TRMB",
@@ -108,10 +108,10 @@
       "multiple": 1.2,
       "direction": "up",
       "period_percent": 9.57,
-      "volume": 1304915,
+      "volume": 1311573,
       "company": "Trimble Inc.",
       "sector": "Information Technology",
-      "context": "The market rose 0.8% today and Information Technology rose 0.7%, so most of this was specific to Trimble Inc."
+      "context": "The market rose 0.9% today and Information Technology rose 0.7%, so most of this was specific to Trimble Inc."
     }
   ],
   "threshold": {
