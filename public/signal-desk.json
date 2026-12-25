@@ -1,7 +1,7 @@
 {
   "available": true,
   "context": "More risk-on than most days on record \u2014 the highest since 2026-11-26.",
-  "as_of": "2026-12-25T19:16:24.464992+00:00",
+  "as_of": "2026-12-25T23:31:57.669680+00:00",
   "lookback_days": 5,
   "signals": [
     {
@@ -125,8 +125,8 @@
       }
     ],
     "breadth": 100,
-    "advancing": 10,
-    "total": 10
+    "advancing": 9,
+    "total": 9
   },
   "composite": {
     "score": 80,
@@ -161,7 +161,7 @@
     ]
   },
   "history": [
-    44.9,
+    42.9,
     12.5,
     16.6,
     17.9,
@@ -169,17 +169,17 @@
     47.2,
     52.6,
     68.1,
-    72.0,
-    86.4,
-    70.3,
-    66.6,
-    50.3,
-    43.8,
-    35.2,
-    42.4,
+    70.0,
+    84.4,
+    68.3,
+    64.6,
+    48.3,
+    41.8,
+    33.2,
+    40.4,
     37.3,
     40.3,
-    48.7,
+    46.7,
     33.3,
     47.0,
     45.5,
@@ -187,16 +187,16 @@
     29.6,
     55.6,
     59.8,
-    65.7,
-    68.2,
-    74.1,
-    77.6
+    63.7,
+    66.2,
+    72.1,
+    75.6
   ],
   "narrative": {
-    "text": "All ten sectors advanced, led by communications and energy. Volatility dropped sharply while high-yield credit prices rose.",
-    "short": "Stocks rallied across all sectors as volatility eased and risk appetite rose.",
+    "text": "Volatility eased sharply while high-yield credit prices rose. Communications and Energy led gains, whereas Technology lagged.",
+    "short": "Volatility plunged as risk appetite surged and all nine sectors advanced.",
     "source": "llm",
     "short_source": "llm"
   },
-  "generated_at": "2026-12-25T19:16:24.891347+00:00"
+  "generated_at": "2026-12-25T23:31:58.194547+00:00"
 }
