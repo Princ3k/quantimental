@@ -1,7 +1,7 @@
 {
   "available": true,
   "context": "More risk-on than most days on record \u2014 the highest since 2026-11-26.",
-  "as_of": "2026-12-24T23:43:18.310913+00:00",
+  "as_of": "2026-12-25T19:16:24.464992+00:00",
   "lookback_days": 5,
   "signals": [
     {
@@ -171,10 +171,10 @@
     68.1,
     72.0,
     86.4,
-    70.4,
-    66.7,
-    50.4,
-    43.9,
+    70.3,
+    66.6,
+    50.3,
+    43.8,
     35.2,
     42.4,
     37.3,
@@ -186,17 +186,17 @@
     43.0,
     29.6,
     55.6,
-    59.9,
+    59.8,
     65.7,
-    68.3,
-    74.2,
+    68.2,
+    74.1,
     77.6
   ],
   "narrative": {
-    "text": "Every sector advanced, led by communications and energy. Volatility fell sharply while high-yield credit prices rose.",
-    "short": "All ten stock sectors rose as volatility eased and risk appetite improved.",
+    "text": "All ten sectors advanced, led by communications and energy. Volatility dropped sharply while high-yield credit prices rose.",
+    "short": "Stocks rallied across all sectors as volatility eased and risk appetite rose.",
     "source": "llm",
     "short_source": "llm"
   },
-  "generated_at": "2026-12-24T23:43:18.788702+00:00"
+  "generated_at": "2026-12-25T19:16:24.891347+00:00"
 }

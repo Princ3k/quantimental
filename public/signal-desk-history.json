@@ -448,5 +448,11 @@
     "score": 80,
     "label": "Risk-on",
     "tone": "risk_on"
+  },
+  {
+    "date": "2026-12-25",
+    "score": 80,
+    "label": "Risk-on",
+    "tone": "risk_on"
   }
 ]
