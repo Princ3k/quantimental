@@ -475,8 +475,8 @@
   },
   {
     "date": "2026-12-31",
-    "score": 57,
-    "label": "Mixed",
-    "tone": "neutral"
+    "score": 13,
+    "label": "Risk-off",
+    "tone": "risk_off"
   }
 ]
