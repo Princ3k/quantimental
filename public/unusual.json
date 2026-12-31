@@ -1,8 +1,8 @@
 {
   "available": true,
-  "generated_at": "2026-12-31T03:08:57.361091+00:00",
+  "generated_at": "2026-12-31T03:46:09.562756+00:00",
   "as_of": "2026-12-30",
-  "scanned": 517,
+  "scanned": 516,
   "universe": 522,
   "unusual_count": 1,
   "rising": 1,
@@ -20,7 +20,7 @@
       "company": "Abbott Laboratories",
       "sector": "Health Care",
       "headline": "Abbott Laboratories is up 4.2% today, 2.2x its typical 1.9% daily move.",
-      "context": "The market fell 1.0% today and Health Care fell 0.7% \u2014 so Abbott Laboratories moved against its sector."
+      "context": "The market fell 1.1% today and Health Care fell 0.7% \u2014 so Abbott Laboratories moved against its sector."
     }
   ],
   "biggest": [
@@ -35,7 +35,7 @@
       "volume": 4380100,
       "company": "Cloudflare",
       "sector": "Information Technology",
-      "context": "The market fell 1.0% today and Information Technology fell 1.0% \u2014 so Cloudflare moved against its sector."
+      "context": "The market fell 1.1% today and Information Technology fell 1.0% \u2014 so Cloudflare moved against its sector."
     },
     {
       "ticker": "GEN",
@@ -48,7 +48,7 @@
       "volume": 10217000,
       "company": "Gen Digital",
       "sector": "Information Technology",
-      "context": "The market fell 1.0% today and Information Technology fell 1.0% \u2014 so Gen Digital moved against its sector."
+      "context": "The market fell 1.1% today and Information Technology fell 1.0% \u2014 so Gen Digital moved against its sector."
     },
     {
       "ticker": "LEN",
@@ -61,7 +61,7 @@
       "volume": 4549600,
       "company": "Lennar",
       "sector": "Consumer Discretionary",
-      "context": "The market fell 1.0% today and Consumer Discretionary fell 1.0%, so most of this was specific to Lennar."
+      "context": "The market fell 1.1% today and Consumer Discretionary fell 1.0%, so most of this was specific to Lennar."
     },
     {
       "ticker": "ABT",
@@ -75,7 +75,7 @@
       "company": "Abbott Laboratories",
       "sector": "Health Care",
       "headline": "Abbott Laboratories is up 4.2% today, 2.2x its typical 1.9% daily move.",
-      "context": "The market fell 1.0% today and Health Care fell 0.7% \u2014 so Abbott Laboratories moved against its sector."
+      "context": "The market fell 1.1% today and Health Care fell 0.7% \u2014 so Abbott Laboratories moved against its sector."
     },
     {
       "ticker": "FICO",
@@ -88,7 +88,7 @@
       "volume": 284000,
       "company": "Fair Isaac",
       "sector": "Information Technology",
-      "context": "The market fell 1.0% today and Information Technology fell 1.0%, so most of this was specific to Fair Isaac."
+      "context": "The market fell 1.1% today and Information Technology fell 1.0%, so most of this was specific to Fair Isaac."
     },
     {
       "ticker": "FIS",
@@ -101,7 +101,7 @@
       "volume": 5966500,
       "company": "Fidelity National Information Services",
       "sector": "Financials",
-      "context": "The market fell 1.0% today and Financials fell 1.1%, so most of this was specific to Fidelity National Information Services."
+      "context": "The market fell 1.1% today and Financials fell 1.1%, so most of this was specific to Fidelity National Information Services."
     },
     {
       "ticker": "TAP",
@@ -114,7 +114,7 @@
       "volume": 2067800,
       "company": "Molson Coors Beverage Company",
       "sector": "Consumer Staples",
-      "context": "The market fell 1.0% today and Consumer Staples fell 1.4%, so most of this was specific to Molson Coors Beverage Company."
+      "context": "The market fell 1.1% today and Consumer Staples fell 1.4%, so most of this was specific to Molson Coors Beverage Company."
     },
     {
       "ticker": "DDOG",
@@ -127,7 +127,7 @@
       "volume": 4131400,
       "company": "Datadog",
       "sector": "Information Technology",
-      "context": "The market fell 1.0% today and Information Technology fell 1.0% \u2014 so Datadog moved against its sector."
+      "context": "The market fell 1.1% today and Information Technology fell 1.0% \u2014 so Datadog moved against its sector."
     }
   ],
   "threshold": {
