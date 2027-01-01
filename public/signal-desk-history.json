@@ -478,5 +478,11 @@
     "score": 13,
     "label": "Risk-off",
     "tone": "risk_off"
+  },
+  {
+    "date": "2027-01-01",
+    "score": 24,
+    "label": "Risk-off",
+    "tone": "risk_off"
   }
 ]
