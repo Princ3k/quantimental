@@ -1,9 +1,31 @@
 {
   "available": true,
-  "context": "Roughly more cautious with the last two weeks.",
-  "as_of": "2027-01-01T01:35:04.703823+00:00",
+  "context": "More risk-off than most days on record \u2014 the lowest since 2026-11-18.",
+  "as_of": "2027-01-01T20:47:16.382683+00:00",
   "lookback_days": 5,
   "signals": [
+    {
+      "category": "CREDIT",
+      "name": "Investment-grade credit",
+      "text": "Investment-grade credit softening",
+      "direction": "down",
+      "delta": "-1.8\u03c3",
+      "change_percent": -1.42,
+      "z_score": -1.81,
+      "risk_tone": "risk_off",
+      "notable": true
+    },
+    {
+      "category": "CREDIT",
+      "name": "High-yield credit",
+      "text": "High-yield credit under pressure",
+      "direction": "down",
+      "delta": "-1.7\u03c3",
+      "change_percent": -0.81,
+      "z_score": -1.66,
+      "risk_tone": "risk_off",
+      "notable": true
+    },
     {
       "category": "RATES",
       "name": "10-year Treasury yield",
@@ -38,35 +60,13 @@
       "notable": false
     },
     {
-      "category": "CREDIT",
-      "name": "Investment-grade credit",
-      "text": "Investment-grade credit softening",
-      "direction": "down",
-      "delta": "-0.3%",
-      "change_percent": -0.35,
-      "z_score": -0.41,
-      "risk_tone": "risk_off",
-      "notable": false
-    },
-    {
-      "category": "CREDIT",
-      "name": "High-yield credit",
-      "text": "High-yield credit under pressure",
-      "direction": "down",
-      "delta": "-0.2%",
-      "change_percent": -0.16,
-      "z_score": -0.33,
-      "risk_tone": "risk_off",
-      "notable": false
-    },
-    {
       "category": "COMMODITIES",
       "name": "Crude oil",
       "text": "Crude sliding",
       "direction": "down",
-      "delta": "-0.8%",
-      "change_percent": -0.8,
-      "z_score": -0.22,
+      "delta": "-0.5%",
+      "change_percent": -0.52,
+      "z_score": -0.18,
       "risk_tone": "neutral",
       "notable": false
     },
@@ -75,9 +75,9 @@
       "name": "Gold",
       "text": "Gold easing back",
       "direction": "down",
-      "delta": "-0.8%",
-      "change_percent": -0.82,
-      "z_score": -0.12,
+      "delta": "-0.6%",
+      "change_percent": -0.61,
+      "z_score": -0.07,
       "risk_tone": "risk_on",
       "notable": false
     }
@@ -88,54 +88,64 @@
       {
         "symbol": "XLE",
         "name": "Energy",
-        "change_percent": 1.84,
-        "z_score": 0.29
+        "change_percent": 1.95,
+        "z_score": 0.32
       },
       {
         "symbol": "XLV",
         "name": "Health Care",
-        "change_percent": 0.52,
-        "z_score": 0.08
+        "change_percent": -0.06,
+        "z_score": -0.17
       },
       {
-        "symbol": "XLF",
-        "name": "Financials",
-        "change_percent": -0.16,
-        "z_score": -0.1
+        "symbol": "XLP",
+        "name": "Consumer Staples",
+        "change_percent": -0.55,
+        "z_score": -0.42
       }
     ],
     "laggards": [
       {
         "symbol": "XLC",
         "name": "Communications",
-        "change_percent": -1.82,
-        "z_score": -0.7
+        "change_percent": -2.32,
+        "z_score": -0.88
       },
       {
         "symbol": "XLK",
         "name": "Technology",
-        "change_percent": -0.94,
-        "z_score": -0.31
+        "change_percent": -2.29,
+        "z_score": -0.62
       },
       {
-        "symbol": "XLU",
-        "name": "Utilities",
-        "change_percent": -0.81,
-        "z_score": -0.41
+        "symbol": "XLI",
+        "name": "Industrials",
+        "change_percent": -1.89,
+        "z_score": -0.85
       }
     ],
-    "breadth": 20,
-    "advancing": 2,
-    "total": 10
+    "breadth": 11,
+    "advancing": 1,
+    "total": 9
   },
   "composite": {
-    "score": 24,
+    "score": 13,
     "label": "Risk-off",
     "tone": "risk_off",
     "contributions": [
       {
+        "name": "Credit complex",
+        "effect": -10.4,
+        "tone": "risk_off"
+      },
+      {
         "name": "10-year Treasury yield",
         "effect": -8.3,
+        "tone": "risk_off"
+      },
+      {
+        "name": "Sector breadth",
+        "effect": -7.8,
         "tone": "risk_off"
       },
       {
@@ -144,36 +154,26 @@
         "tone": "risk_off"
       },
       {
-        "name": "Sector breadth",
-        "effect": -6.0,
-        "tone": "risk_off"
-      },
-      {
         "name": "Volatility index",
         "effect": -4.3,
-        "tone": "risk_off"
-      },
-      {
-        "name": "Credit complex",
-        "effect": -2.2,
         "tone": "risk_off"
       }
     ]
   },
   "history": [
-    25.8,
+    25.9,
     47.3,
     52.5,
     68.1,
-    72.0,
-    86.4,
-    70.3,
-    66.6,
-    50.4,
-    43.8,
-    35.2,
-    42.4,
-    37.2,
+    70.0,
+    84.3,
+    68.3,
+    64.6,
+    48.3,
+    41.8,
+    33.2,
+    40.4,
+    35.3,
     40.2,
     48.6,
     33.3,
@@ -182,21 +182,21 @@
     43.0,
     29.6,
     55.6,
-    59.9,
-    65.7,
-    68.3,
-    74.1,
-    77.6,
-    64.9,
-    59.4,
+    57.8,
+    63.7,
+    66.3,
+    72.1,
+    75.5,
+    62.8,
+    57.4,
     50.7,
-    23.5
+    13.0
   ],
   "narrative": {
-    "text": "Long-term rates climbed and the dollar strengthened while tech stocks fell. Energy was the only sector with real strength.",
-    "short": "Long-term rates climbed and the dollar strengthened as investors shunned tech stocks.",
+    "text": "Long-term rates climbed and credit markets sold off. Technology and communications stocks fell, while energy was the only sector to advance.",
+    "short": "Long-term rates climbed and credit markets sold off as investors fled risk.",
     "source": "llm",
     "short_source": "llm"
   },
-  "generated_at": "2027-01-01T01:35:05.358952+00:00"
+  "generated_at": "2027-01-01T20:47:16.857934+00:00"
 }
