@@ -143,10 +143,16 @@ Each of these is off until you configure it.
 <details>
 <summary><strong>Live sentiment</strong> (needs API keys)</summary>
 
-Add any of `MARKETAUX_API_KEY`, `TWITTER_API_KEY`, or `GROQ_API_KEY` to
+Add `MARKETAUX_API_KEY` or `GROQ_API_KEY` to
 `backend/.env`. Reddit works with no credentials at all over its RSS endpoints.
 Sources you do not configure are skipped, and the response says which ones it
 used.
+
+The legacy TwitterAPI.io search now returns HTTP 410. For optional X sentiment
+in `backend/.env`, select `TWITTER_API_PROVIDER=scrapebadger` with `TWITTER_API_KEY`
+or `TWITTER_API_PROVIDER=blipbird` with `BLIPBIRD_API_KEY`. Restart after changes.
+Ticker searches can incur charges. There is no automatic switch between services.
+Remove the selected key to disable X search.
 </details>
 
 <details>

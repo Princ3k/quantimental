@@ -60,9 +60,9 @@ class Settings(BaseSettings):
     ALPHA_VANTAGE_API_KEY: Optional[str] = None
     MARKETAUX_API_KEY: Optional[str] = None
     TWITTER_API_KEY: Optional[str] = None
-    # Which reseller the key came from: "twitterapi.io" or "scrapebadger".
-    # They are different companies, and each rejects the other's keys with a
-    # bare 401. See TWITTER_PROVIDERS in the sentiment fetcher.
+    # Blipbird uses its own credential. Changing the selector must never
+    # forward an existing reseller's key to a new host.
+    BLIPBIRD_API_KEY: Optional[str] = None
     TWITTER_API_PROVIDER: Optional[str] = None
     HF_TOKEN: Optional[str] = None
     GROQ_API_KEY: Optional[str] = None
@@ -95,6 +95,12 @@ class Settings(BaseSettings):
         if level not in allowed:
             raise ValueError(f"LOG_LEVEL must be one of {sorted(allowed)}")
         return level
+
+    @property
+    def twitter_search_key(self) -> Optional[str]:
+        if (self.TWITTER_API_PROVIDER or "").strip().lower() == "blipbird":
+            return (self.BLIPBIRD_API_KEY or "").strip() or None
+        return self.TWITTER_API_KEY
 
     @property
     def cors_origins(self) -> list[str]:

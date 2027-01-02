@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 import httpx
 import pytest
 
+from app.core.config import Settings
 from app.services.ingestion.sentiment import sentiment_data_fetcher as fetcher
 from app.services.ingestion.sentiment.sentiment_data_fetcher import (
     SourceOutcome,
@@ -267,6 +268,61 @@ class TestTwitterProviders:
     twitterapi.io, so a key obtained by following the documentation was
     guaranteed to be rejected — and the error said only "HTTP 401".
     """
+
+    @pytest.mark.asyncio
+    async def test_blipbird_search_uses_only_its_own_key(self, monkeypatch):
+        settings = Settings(_env_file=None, TWITTER_API_PROVIDER=" Blipbird ",
+                            TWITTER_API_KEY="legacy", BLIPBIRD_API_KEY="separate")
+        monkeypatch.setattr(fetcher, "get_settings", lambda: settings)
+        seen = []
+
+        def handler(request):
+            seen.append(request)
+            return httpx.Response(200, json={"tweets": [
+                {"id": "1", "isRetweet": True}, {"id": "2", "text": "$MSFT"},
+                {"id": "3", "text": "extra"},
+            ], "has_next_page": True, "next_cursor": "more"})
+
+        _patch_httpx(monkeypatch, handler)
+        outcome = await fetcher._fetch_twitter("msft", limit=1)
+        assert [row["tweet_id"] for row in outcome.items] == ["2"]
+        request, = seen
+        assert request.url.host == "api.blipbird.com"
+        assert request.headers["x-api-key"] == "separate"
+        assert dict(request.url.params) == {"query": "$MSFT lang:en", "queryType": "Latest"}
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("provider,legacy,new", [
+        ("blipbird", "old", None), ("twitterapi.io", None, "new"),
+        ("scrapebadger", None, "new"),
+    ])
+    async def test_no_cross_provider_key_fallback(self, monkeypatch, provider, legacy, new):
+        settings = Settings(_env_file=None, TWITTER_API_PROVIDER=provider,
+                            TWITTER_API_KEY=legacy, BLIPBIRD_API_KEY=new)
+        monkeypatch.setattr(fetcher, "get_settings", lambda: settings)
+        _patch_httpx(monkeypatch, lambda r: pytest.fail("unexpected HTTP request"))
+        assert (await fetcher._fetch_twitter("TSLA")).status == "disabled"
+
+    @pytest.mark.asyncio
+    async def test_retirement_is_permanent_and_not_retried(self, monkeypatch):
+        _patch_settings(monkeypatch, twitter="old")
+        calls = []
+
+        def handler(request):
+            calls.append(request.url.host)
+            return httpx.Response(410, json={"code": "service_discontinued"})
+
+        _patch_httpx(monkeypatch, handler)
+        outcome = await fetcher._fetch_twitter("AAPL")
+        assert calls == ["api.twitterapi.io"]
+        assert outcome.status == "error"
+        assert "discontinued" in outcome.detail
+
+    @pytest.mark.asyncio
+    async def test_provider_error_is_not_a_quiet_ticker(self, monkeypatch):
+        _patch_settings(monkeypatch, twitter="old")
+        _patch_httpx(monkeypatch, lambda r: httpx.Response(200, json={"status": "error", "tweets": []}))
+        assert (await fetcher._fetch_twitter("AAPL")).status == "error"
 
     @pytest.mark.asyncio
     async def test_each_provider_is_called_at_its_own_host(self, monkeypatch):
@@ -579,14 +635,12 @@ def _patch_httpx(monkeypatch, handler) -> None:
 def _patch_settings(
     monkeypatch, *, marketaux=None, twitter=None, reddit=(None, None), twitter_provider=None
 ) -> None:
-    class _Stub:
-        MARKETAUX_API_KEY = marketaux
-        TWITTER_API_KEY = twitter
-        TWITTER_API_PROVIDER = twitter_provider
-        REDDIT_CLIENT_ID = reddit[0]
-        REDDIT_CLIENT_SECRET = reddit[1]
-
-    monkeypatch.setattr(fetcher, "get_settings", lambda: _Stub())
+    settings = Settings(
+        _env_file=None, MARKETAUX_API_KEY=marketaux, TWITTER_API_KEY=twitter,
+        TWITTER_API_PROVIDER=twitter_provider, REDDIT_CLIENT_ID=reddit[0],
+        REDDIT_CLIENT_SECRET=reddit[1],
+    )
+    monkeypatch.setattr(fetcher, "get_settings", lambda: settings)
 
 
 class TestMarketauxQuotaProtection:

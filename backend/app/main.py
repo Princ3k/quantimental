@@ -61,7 +61,7 @@ async def lifespan(app: FastAPI):
     optional_keys = {
         "Reddit": settings.REDDIT_CLIENT_ID,
         "MarketAux news": settings.MARKETAUX_API_KEY,
-        "Twitter": settings.TWITTER_API_KEY,
+        "Twitter": settings.twitter_search_key,
         "Groq LLM": settings.GROQ_API_KEY,
     }
     missing = [name for name, value in optional_keys.items() if not value]
@@ -264,7 +264,7 @@ async def health_check() -> dict:
                 "reddit_credentials": bool(
                     settings.REDDIT_CLIENT_ID and settings.REDDIT_CLIENT_SECRET
                 ),
-                "twitter": source_health.describe("twitter", bool(settings.TWITTER_API_KEY)),
+                "twitter": source_health.describe("twitter", bool(settings.twitter_search_key)),
             },
         },
     }
